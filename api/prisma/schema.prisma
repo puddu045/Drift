@@ -123,6 +123,7 @@ model User {
   mutesMade         Mute[]             @relation("MutesMade")
   mutesReceived     Mute[]             @relation("MutesReceived")
   reportsMade       Report[]           @relation("ReportsMade")
+  reportsAssigned   Report[]           @relation("ReportsAssigned")
   moderationActions ModerationAction[] @relation("ModerationActionsTaken")
 
   destinyAssignments DestinyAssignment[]
@@ -379,24 +380,30 @@ model Mute {
 }
 
 model Report {
-  id             String           @id @default(uuid()) @db.Uuid
-  reporterId     String           @db.Uuid
-  targetType     ReportTargetType
-  thoughtId      String?          @db.Uuid
-  replyId        String?          @db.Uuid
-  messageId      String?          @db.Uuid
-  reportedUserId String?          @db.Uuid
-  reason         String
-  status         ReportStatus     @default(open)
-  createdAt      DateTime         @default(now())
+  id              String           @id @default(uuid()) @db.Uuid
+  reporterId      String           @db.Uuid
+  targetType      ReportTargetType
+  thoughtId       String?          @db.Uuid
+  replyId         String?          @db.Uuid
+  messageId       String?          @db.Uuid
+  reportedUserId  String?          @db.Uuid
+  reason          String
+  status          ReportStatus     @default(open)
+  // The moderator this report (shown as a "ticket" on the admin portal's
+  // Support page) is assigned to work. Null means unassigned — still
+  // visible to anyone who can view reports, just not claimed by anyone yet.
+  assignedAdminId String?          @db.Uuid
+  createdAt       DateTime         @default(now())
 
   reporter          User               @relation("ReportsMade", fields: [reporterId], references: [id], onDelete: Cascade)
   thought           Thought?           @relation("ReportedThought", fields: [thoughtId], references: [id], onDelete: SetNull)
   reply             ThoughtReply?      @relation("ReportedReply", fields: [replyId], references: [id], onDelete: SetNull)
   message           Message?           @relation("ReportedMessage", fields: [messageId], references: [id], onDelete: SetNull)
+  assignedAdmin     User?              @relation("ReportsAssigned", fields: [assignedAdminId], references: [id], onDelete: SetNull)
   moderationActions ModerationAction[]
 
   @@index([status, createdAt])
+  @@index([assignedAdminId])
   @@map("reports")
 }
 

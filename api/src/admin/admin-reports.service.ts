@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { ListReportsQuery, ResolveReport, ViewMessageEvidence } from './admin.schemas.js';
+import { AssignReport, ListReportsQuery, ResolveReport, ViewMessageEvidence } from './admin.schemas.js';
 
 /** Actions that both close out a report and warrant a status change on its target. */
 const STATUS_BY_ACTION: Partial<Record<ResolveReport['action'], 'suspended' | 'banned'>> = {
@@ -68,6 +68,31 @@ export class AdminReportsService {
     });
 
     return report.message;
+  }
+
+  /** Assigns (or, with adminId: null, unassigns) a report — the admin
+   * portal's Support page treats this as claiming/reassigning a ticket.
+   * Audit-logged like every other report action; not restricted to
+   * assigning only yourself, so a lead moderator can hand work to someone
+   * else on the team. */
+  async assign(actorId: string, reportId: string, { adminId }: AssignReport) {
+    const report = await this.prisma.report.findUnique({ where: { id: reportId }, select: { id: true } });
+    if (!report) throw new NotFoundException('Report not found');
+
+    const updated = await this.prisma.report.update({
+      where: { id: reportId },
+      data: { assignedAdminId: adminId },
+    });
+    await this.prisma.auditLog.create({
+      data: {
+        actorId,
+        action: adminId ? 'report.assigned' : 'report.unassigned',
+        targetType: 'report',
+        targetId: reportId,
+        metadata: { adminId },
+      },
+    });
+    return updated;
   }
 
   /** The user the report is actually about, regardless of which content type it targets. */

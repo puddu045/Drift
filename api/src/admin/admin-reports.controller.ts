@@ -1,11 +1,12 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { AuthorizationGuard, Can } from '@nestjs/authorization';
 
 import type { AuthenticatedUser } from '../auth/current-user.js';
 import { AdminPolicy } from './admin.policy.js';
-import type { ListReportsQuery, ResolveReport, ViewMessageEvidence } from './admin.schemas.js';
+import type { AssignReport, ListReportsQuery, ResolveReport, ViewMessageEvidence } from './admin.schemas.js';
 import {
+  assignReportSchema,
   idParamSchema,
   listReportsQuerySchema,
   resolveReportSchema,
@@ -44,5 +45,15 @@ export class AdminReportsController {
     @Body({ schema: viewMessageEvidenceSchema }) body: ViewMessageEvidence,
   ) {
     return this.reports.getMessageEvidence(admin.id, reportId, body);
+  }
+
+  @Patch(':reportId/assign')
+  @Can(AdminPolicy, 'resolveReports')
+  assign(
+    @CurrentUser() admin: AuthenticatedUser,
+    @Param('reportId', { schema: idParamSchema }) reportId: string,
+    @Body({ schema: assignReportSchema }) body: AssignReport,
+  ) {
+    return this.reports.assign(admin.id, reportId, body);
   }
 }

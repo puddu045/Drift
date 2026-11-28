@@ -49,6 +49,39 @@ describe('AdminReportsService', () => {
     });
   });
 
+  describe('assign', () => {
+    it('404s for a missing report', async () => {
+      prisma.report.findUnique.mockResolvedValue(null);
+      await expect(service.assign('actor-1', 'missing', { adminId: 'mod-1' })).rejects.toThrow(NotFoundException);
+      expect(prisma.report.update).not.toHaveBeenCalled();
+    });
+
+    it('assigns a report to a moderator and audit-logs it', async () => {
+      prisma.report.findUnique.mockResolvedValue({ id: 'r1' });
+      prisma.report.update.mockResolvedValue({ id: 'r1', assignedAdminId: 'mod-1' });
+
+      const result = await service.assign('actor-1', 'r1', { adminId: 'mod-1' });
+
+      expect(result).toEqual({ id: 'r1', assignedAdminId: 'mod-1' });
+      expect(prisma.report.update).toHaveBeenCalledWith({ where: { id: 'r1' }, data: { assignedAdminId: 'mod-1' } });
+      expect(prisma.auditLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ actorId: 'actor-1', action: 'report.assigned', targetId: 'r1' }),
+      });
+    });
+
+    it('unassigns when adminId is null and audit-logs it distinctly', async () => {
+      prisma.report.findUnique.mockResolvedValue({ id: 'r1' });
+      prisma.report.update.mockResolvedValue({ id: 'r1', assignedAdminId: null });
+
+      await service.assign('actor-1', 'r1', { adminId: null });
+
+      expect(prisma.report.update).toHaveBeenCalledWith({ where: { id: 'r1' }, data: { assignedAdminId: null } });
+      expect(prisma.auditLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ action: 'report.unassigned', targetId: 'r1' }),
+      });
+    });
+  });
+
   describe('resolve', () => {
     it('404s for a missing report', async () => {
       prisma.report.findUnique.mockResolvedValue(null);

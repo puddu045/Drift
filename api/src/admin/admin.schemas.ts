@@ -70,6 +70,10 @@ export const viewMessageEvidenceSchema = z.object({
 });
 export type ViewMessageEvidence = z.infer<typeof viewMessageEvidenceSchema>;
 
+// null unassigns the report — a single endpoint handles both directions.
+export const assignReportSchema = z.object({ adminId: z.uuid().nullable() });
+export type AssignReport = z.infer<typeof assignReportSchema>;
+
 export const featureFlagKeyParamSchema = z.string().trim().min(1).max(100);
 
 export const setFeatureFlagSchema = z.object({
