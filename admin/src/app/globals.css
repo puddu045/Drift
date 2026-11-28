@@ -1,7 +1,11 @@
 @import "tailwindcss";
 
+/* Deliberately light-only — this is an internal tool whose pages already
+   use light-mode Tailwind classes (border-slate-200, text-slate-500, etc.)
+   throughout; a dark `body` background with those unchanged would be a
+   half-dark-mode that's worse than just not having one. */
 :root {
-  --background: #ffffff;
+  --background: #f8fafc;
   --foreground: #171717;
 }
 
@@ -10,13 +14,6 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {

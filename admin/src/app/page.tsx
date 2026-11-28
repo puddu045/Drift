@@ -21,12 +21,12 @@ export default function DashboardPage() {
 
   return (
     <div>
-      <h1 className="mb-6 text-xl font-semibold">Dashboard</h1>
+      <h1 className="mb-6 text-xl font-semibold text-slate-900">Overview</h1>
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {CARDS.map((card) => (
-          <div key={card.key} className="rounded-lg border border-slate-200 p-4">
+          <div key={card.key} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <p className="text-sm text-slate-500">{card.label}</p>
-            <p className="text-2xl font-semibold">{stats ? stats[card.key] : '—'}</p>
+            <p className="text-2xl font-semibold text-slate-900">{stats ? stats[card.key] : '—'}</p>
           </div>
         ))}
       </div>

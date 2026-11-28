@@ -28,6 +28,7 @@ export type AdminReport = {
   reportedUserId: string | null;
   reason: string;
   status: 'open' | 'reviewing' | 'resolved' | 'dismissed';
+  assignedAdminId: string | null;
   createdAt: string;
   thought: { id: string; text: string; authorId: string; deletedAt: string | null } | null;
   reply: { id: string; text: string; authorId: string; deletedAt: string | null } | null;
@@ -56,6 +57,10 @@ export function getMessageEvidence(reportId: string, reason: string) {
     `/admin/reports/${reportId}/message-evidence`,
     { reason },
   );
+}
+
+export function assignReport(reportId: string, adminId: string | null) {
+  return api.patch<AdminReport>(`/admin/reports/${reportId}/assign`, { adminId });
 }
 
 export type AuditLogEntry = {
@@ -98,4 +103,52 @@ export type DashboardStats = {
 
 export function getDashboardStats() {
   return api.get<DashboardStats>('/admin/dashboard');
+}
+
+export type AdminRole = 'super_admin' | 'moderator' | 'support' | 'security_admin' | 'readonly_admin';
+
+export type AdminRoleUser = {
+  id: string;
+  email: string | null;
+  role: 'user' | 'admin';
+  adminRole: AdminRole | null;
+  displayName: string | null;
+  username: string | null;
+};
+
+export function listAdminRoles() {
+  return api.get<AdminRoleUser[]>('/admin/admin-roles');
+}
+
+export function searchAdminCandidates(query: string) {
+  return api.get<AdminRoleUser[]>('/admin/admin-roles/search', { query });
+}
+
+export function createAdminAccount(email: string, password: string, adminRole: AdminRole) {
+  return api.post<AdminRoleUser>('/admin/admin-roles', { email, password, adminRole });
+}
+
+export function grantAdminAccess(userId: string, adminRole: AdminRole) {
+  return api.post<AdminRoleUser>(`/admin/admin-roles/${userId}/grant`, { adminRole });
+}
+
+export function changeAdminRole(userId: string, adminRole: AdminRole) {
+  return api.patch<AdminRoleUser>(`/admin/admin-roles/${userId}`, { adminRole });
+}
+
+export function revokeAdminAccess(userId: string) {
+  return api.delete<AdminRoleUser>(`/admin/admin-roles/${userId}`);
+}
+
+export type AnalyticsStats = {
+  users: { total: number; active: number; suspended: number; banned: number; new7d: number; new30d: number };
+  content: { totalThoughts: number; new7d: number; new30d: number; messages7d: number };
+  connections: { active: number };
+  reports: { byStatus: Record<string, number>; byTargetType: Record<string, number>; new7d: number };
+  moderation: { adminActions7d: number };
+  translation: { charactersThisMonth: number; monthlyLimit: number };
+};
+
+export function getAnalytics() {
+  return api.get<AnalyticsStats>('/admin/analytics');
 }

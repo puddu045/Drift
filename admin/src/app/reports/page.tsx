@@ -73,7 +73,7 @@ export default function ReportsPage() {
 
   return (
     <div>
-      <h1 className="mb-6 text-xl font-semibold">Reports</h1>
+      <h1 className="mb-6 text-xl font-semibold text-slate-900">Reports & Safety</h1>
       <label className="mb-4 flex items-center gap-2 text-sm text-slate-600">
         <input
           type="checkbox"
@@ -106,7 +106,7 @@ export default function ReportsPage() {
           {reports.map((report) => {
             const content = reportContent(report);
             return (
-              <div key={report.id} className="rounded-lg border border-slate-200 p-4">
+              <div key={report.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <p className="text-xs text-slate-500">
                   {content.label} {content.deleted && '(already removed)'} — reported for: {report.reason}
                 </p>

@@ -53,69 +53,71 @@ export default function UsersPage() {
 
   return (
     <div>
-      <h1 className="mb-6 text-xl font-semibold">Users</h1>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          runSearch(search);
-        }}
-        className="mb-4 flex gap-2"
-      >
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by username or display name"
-          className="w-80 rounded border border-slate-300 px-3 py-2"
-        />
-        <button type="submit" className="rounded bg-slate-900 px-4 py-2 text-white">
-          Search
-        </button>
-      </form>
+      <h1 className="mb-6 text-xl font-semibold text-slate-900">Users</h1>
+      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            runSearch(search);
+          }}
+          className="mb-4 flex gap-2"
+        >
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by username or display name"
+            className="w-80 rounded border border-slate-300 px-3 py-2"
+          />
+          <button type="submit" className="rounded bg-slate-900 px-4 py-2 text-white">
+            Search
+          </button>
+        </form>
 
-      {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
-      {loading ? (
-        <p className="text-slate-500">Loading…</p>
-      ) : (
-        <table className="w-full border-collapse text-left text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 text-slate-500">
-              <th className="py-2">Name</th>
-              <th className="py-2">Username</th>
-              <th className="py-2">Status</th>
-              <th className="py-2">Joined</th>
-              <th className="py-2">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id} className="border-b border-slate-100">
-                <td className="py-2">{u.profile?.displayName ?? '—'}</td>
-                <td className="py-2">{u.profile ? `@${u.profile.username}` : '—'}</td>
-                <td className="py-2 capitalize">{u.status}</td>
-                <td className="py-2">{new Date(u.createdAt).toLocaleDateString()}</td>
-                <td className="flex gap-2 py-2">
-                  {STATUS_OPTIONS.filter((opt) => opt.value !== u.status).map((opt) => (
-                    <button
-                      key={opt.value}
-                      onClick={() => onChangeStatus(u.id, opt.value)}
-                      className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-50"
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </td>
+        {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
+        {loading ? (
+          <p className="text-slate-500">Loading…</p>
+        ) : (
+          <table className="w-full border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 text-slate-500">
+                <th className="py-2">Name</th>
+                <th className="py-2">Username</th>
+                <th className="py-2">Status</th>
+                <th className="py-2">Joined</th>
+                <th className="py-2">Actions</th>
               </tr>
-            ))}
-            {users.length === 0 && (
-              <tr>
-                <td colSpan={5} className="py-6 text-center text-slate-500">
-                  No users found.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      )}
+            </thead>
+            <tbody>
+              {users.map((u) => (
+                <tr key={u.id} className="border-b border-slate-100">
+                  <td className="py-2">{u.profile?.displayName ?? '—'}</td>
+                  <td className="py-2">{u.profile ? `@${u.profile.username}` : '—'}</td>
+                  <td className="py-2 capitalize">{u.status}</td>
+                  <td className="py-2">{new Date(u.createdAt).toLocaleDateString()}</td>
+                  <td className="flex gap-2 py-2">
+                    {STATUS_OPTIONS.filter((opt) => opt.value !== u.status).map((opt) => (
+                      <button
+                        key={opt.value}
+                        onClick={() => onChangeStatus(u.id, opt.value)}
+                        className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-50"
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </td>
+                </tr>
+              ))}
+              {users.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="py-6 text-center text-slate-500">
+                    No users found.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        )}
+      </div>
     </div>
   );
 }
