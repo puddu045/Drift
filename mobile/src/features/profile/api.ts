@@ -26,6 +26,8 @@ export type UpsertProfileInput = {
   country?: string;
   relationshipIntent?: RelationshipIntent;
   photoUrl?: string;
+  /** ISO "YYYY-MM-DD". Optional — only sent once, at first-time setup. */
+  dateOfBirth?: string;
 };
 
 export function getOwnProfile() {

@@ -34,7 +34,7 @@ export type ThoughtDetail = Thought & {
 };
 
 export type ReactionType = 'heart' | 'relate' | 'beautiful' | 'thoughtful' | 'hug';
-export type ReportTargetType = 'thought' | 'reply' | 'profile' | 'message';
+export type ReportTargetType = 'thought' | 'reply' | 'profile' | 'message' | 'underage_suspected';
 
 export function listThoughts(cursor?: string) {
   const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';

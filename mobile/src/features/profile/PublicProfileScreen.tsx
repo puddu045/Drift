@@ -25,12 +25,22 @@ import { AuthoredThought, getPublicProfile, getPublicThoughtsByAuthor, PublicPro
 
 // REPORT_REASONS values are sent to the backend as-is (English) — only the
 // displayed label is translated.
-const REPORT_REASON_KEYS: Record<string, 'reportReason.spam' | 'reportReason.harassment' | 'reportReason.harmfulContent' | 'reportReason.other'> = {
+const REPORT_REASON_KEYS: Record<
+  string,
+  'reportReason.spam' | 'reportReason.harassment' | 'reportReason.harmfulContent' | 'reportReason.other' | 'reportReason.underage'
+> = {
   Spam: 'reportReason.spam',
   Harassment: 'reportReason.harassment',
   'Harmful content': 'reportReason.harmfulContent',
   Other: 'reportReason.other',
+  Underage: 'reportReason.underage',
 };
+
+// A profile can additionally be reported as suspected underage — this goes
+// to its own admin investigation queue (targetType: 'underage_suspected'),
+// not the generic profile-report bucket. Thoughts/replies/messages don't get
+// this option: it's specifically about the account behind the profile.
+const PROFILE_REPORT_REASONS = [...REPORT_REASONS, 'Underage'];
 
 type Props = {
   userId: string;
@@ -73,7 +83,7 @@ export function PublicProfileScreen({ userId }: Props) {
     setReporting(false);
     const confirmed = await confirmAction('Report this profile?', `Reason: ${reason}. This can't be undone.`, 'Report');
     if (!confirmed) return;
-    await reportTarget('profile', userId, reason);
+    await reportTarget(reason === 'Underage' ? 'underage_suspected' : 'profile', userId, reason);
     setActionMessage(t('publicProfile.reportSent'));
   };
 
@@ -156,7 +166,7 @@ export function PublicProfileScreen({ userId }: Props) {
               {actionMessage && <Text style={styles.actionMessage}>{actionMessage}</Text>}
               {reporting ? (
                 <View style={styles.reportReasons}>
-                  {REPORT_REASONS.map((reason) => (
+                  {PROFILE_REPORT_REASONS.map((reason) => (
                     <Pressable key={reason} style={styles.reportReasonPill} onPress={() => onReport(reason)}>
                       <Text style={styles.reportReasonLabel}>{t(REPORT_REASON_KEYS[reason])}</Text>
                     </Pressable>

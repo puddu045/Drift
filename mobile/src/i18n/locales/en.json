@@ -93,6 +93,13 @@
   "profile.emailHint": "Private — only you can see your email. It's never shown to anyone else.",
   "profile.createProfile": "Create profile",
   "profile.usernameFieldHint": "Lowercase letters, numbers and underscores only.",
+  "profile.dateOfBirth": "Date of birth",
+  "profile.dateOfBirthHint": "You must be 18 or older to use this app. Never shown to anyone else.",
+  "profile.dateOfBirthDay": "DD",
+  "profile.dateOfBirthMonth": "MM",
+  "profile.dateOfBirthYear": "YYYY",
+  "profile.dateOfBirthInvalid": "Enter a valid date of birth.",
+  "profile.dateOfBirthTooYoung": "You must be at least 18 years old to use this app.",
 
   "publicProfile.connectionRequestSent": "Connection request sent.",
   "publicProfile.couldNotSendRequest": "Could not send a request.",
@@ -141,5 +148,6 @@
   "reportReason.spam": "Spam",
   "reportReason.harassment": "Harassment",
   "reportReason.harmfulContent": "Harmful content",
-  "reportReason.other": "Other"
+  "reportReason.other": "Other",
+  "reportReason.underage": "Suspected underage"
 }

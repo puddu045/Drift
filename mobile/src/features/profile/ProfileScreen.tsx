@@ -39,6 +39,35 @@ function describeError(err: unknown, fallback: string) {
   return err instanceof ApiError ? err.message : fallback;
 }
 
+const MINIMUM_AGE_YEARS = 18;
+
+/** Builds an ISO "YYYY-MM-DD" from the three setup fields, or null if any
+ * part is missing/out of range — mirrors the backend's own check (see
+ * api/src/users/users.service.ts) so a clearly-too-young date is caught
+ * before a round trip, though the backend is what actually enforces it. */
+function parseDateOfBirth(day: string, month: string, year: string): string | null {
+  const d = Number(day);
+  const m = Number(month);
+  const y = Number(year);
+  if (!d || !m || !y || d < 1 || d > 31 || m < 1 || m > 12 || y < 1900 || y > new Date().getFullYear()) return null;
+  const iso = `${y.toString().padStart(4, '0')}-${m.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
+  const parsed = new Date(iso);
+  // Catches e.g. day=31 for a 30-day month, which Date would otherwise roll
+  // into the next month instead of rejecting.
+  if (parsed.getUTCFullYear() !== y || parsed.getUTCMonth() + 1 !== m || parsed.getUTCDate() !== d) return null;
+  return iso;
+}
+
+function isAtLeastAge(dateOfBirth: string, minAge: number): boolean {
+  const dob = new Date(dateOfBirth);
+  const now = new Date();
+  let age = now.getUTCFullYear() - dob.getUTCFullYear();
+  const hadBirthdayThisYear =
+    now.getUTCMonth() > dob.getUTCMonth() || (now.getUTCMonth() === dob.getUTCMonth() && now.getUTCDate() >= dob.getUTCDate());
+  if (!hadBirthdayThisYear) age -= 1;
+  return age >= minAge;
+}
+
 export function ProfileScreen() {
   const router = useRouter();
   const { t } = useTranslation();
@@ -87,6 +116,17 @@ export function ProfileScreen() {
   const [setupLanguage, setSetupLanguage] = useState<string | null>(null);
   const [editingSetupLanguage, setEditingSetupLanguage] = useState(false);
   const [settingUp, setSettingUp] = useState(false);
+  const [setupDobDay, setSetupDobDay] = useState('');
+  const [setupDobMonth, setSetupDobMonth] = useState('');
+  const [setupDobYear, setSetupDobYear] = useState('');
+  const setupDateOfBirth = parseDateOfBirth(setupDobDay, setupDobMonth, setupDobYear);
+  const setupDobError = setupDobDay || setupDobMonth || setupDobYear
+    ? !setupDateOfBirth
+      ? t('profile.dateOfBirthInvalid')
+      : !isAtLeastAge(setupDateOfBirth, MINIMUM_AGE_YEARS)
+        ? t('profile.dateOfBirthTooYoung')
+        : null
+    : null;
 
   useEffect(() => {
     getOwnProfile()
@@ -129,13 +169,14 @@ export function ProfileScreen() {
   };
 
   const onCreateProfile = async () => {
-    if (!setupName.trim() || !setupUsername.trim() || !setupLanguage) return;
+    if (!setupName.trim() || !setupUsername.trim() || !setupLanguage || !setupDateOfBirth || setupDobError) return;
     setSettingUp(true);
     setError(null);
     try {
       const profile = await upsertOwnProfile({
         displayName: setupName.trim(),
         username: setupUsername.trim().toLowerCase(),
+        dateOfBirth: setupDateOfBirth,
       });
       await updatePreferences({ preferredLanguage: setupLanguage });
       setHasProfile(true);
@@ -268,6 +309,37 @@ export function ProfileScreen() {
           />
           <Text style={styles.hint}>{t('profile.usernameHint')}</Text>
 
+          <View style={styles.dobRow}>
+            <TextField
+              label={t('profile.dateOfBirth')}
+              value={setupDobDay}
+              onChangeText={setSetupDobDay}
+              placeholder={t('profile.dateOfBirthDay')}
+              keyboardType="number-pad"
+              maxLength={2}
+              style={styles.dobDay}
+            />
+            <TextField
+              label=""
+              value={setupDobMonth}
+              onChangeText={setSetupDobMonth}
+              placeholder={t('profile.dateOfBirthMonth')}
+              keyboardType="number-pad"
+              maxLength={2}
+              style={styles.dobMonth}
+            />
+            <TextField
+              label=""
+              value={setupDobYear}
+              onChangeText={setSetupDobYear}
+              placeholder={t('profile.dateOfBirthYear')}
+              keyboardType="number-pad"
+              maxLength={4}
+              style={styles.dobYear}
+            />
+          </View>
+          {setupDobError ? <Text style={styles.error}>{setupDobError}</Text> : <Text style={styles.hint}>{t('profile.dateOfBirthHint')}</Text>}
+
           <FieldRow
             label={t('profile.defaultLanguage')}
             value={setupLanguage ? languageLabel(setupLanguage) : t('profile.chooseOne')}
@@ -280,7 +352,9 @@ export function ProfileScreen() {
           <Button
             label={t('profile.createProfile')}
             onPress={onCreateProfile}
-            disabled={settingUp || !setupName.trim() || !setupUsername.trim() || !setupLanguage}
+            disabled={
+              settingUp || !setupName.trim() || !setupUsername.trim() || !setupLanguage || !setupDateOfBirth || !!setupDobError
+            }
           />
         </ScrollView>
 
@@ -534,6 +608,22 @@ const styles = StyleSheet.create({
   },
   mutedSection: {
     gap: spacing.xs,
+  },
+  dobRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  dobDay: {
+    width: 56,
+    textAlign: 'center',
+  },
+  dobMonth: {
+    width: 56,
+    textAlign: 'center',
+  },
+  dobYear: {
+    width: 80,
+    textAlign: 'center',
   },
   error: {
     fontFamily: typography.fontFamily,
