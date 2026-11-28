@@ -16,6 +16,11 @@ type NotificationType =
 // rather than one row per event.
 const GROUPABLE_TYPES = new Set<NotificationType>(['reaction', 'reply']);
 
+function truncate(text: string, max: number): string {
+  const trimmed = text.trim();
+  return trimmed.length > max ? trimmed.slice(0, max - 1).trimEnd() + '…' : trimmed;
+}
+
 const PUSH_BODY: Record<NotificationType, string> = {
   reaction: 'Someone reacted to your thought.',
   reply: 'Someone replied to your thought.',
@@ -54,25 +59,121 @@ export class NotificationsService {
   }
 
   /**
-   * Fire-and-forget push via Expo's push service. Never throws — a failed or
-   * slow push should never break the action that triggered the notification.
-   * No mobile device-token registration flow is wired up yet (Phase 3 scope
-   * cut), so this currently has no tokens to send to in practice.
+   * Fire-and-forget push via Expo's push service — delivered by APNs/FCM
+   * regardless of whether the app is foregrounded, backgrounded, or killed,
+   * same as any other remote push. Never throws — a failed or slow push
+   * should never break the action that triggered the notification.
    */
   private async sendPushBestEffort(userId: string, type: NotificationType, data: Prisma.InputJsonValue) {
     try {
       const tokens = await this.prisma.deviceToken.findMany({ where: { userId }, select: { token: true } });
       if (tokens.length === 0) return;
+      const content = await this.buildPushContent(userId, type, data);
       await fetch('https://exp.host/--/api/v2/push/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(
-          tokens.map((t) => ({ to: t.token, title: 'Unwritten', body: PUSH_BODY[type], data })),
-        ),
+        body: JSON.stringify(tokens.map((t) => ({ to: t.token, data, ...content }))),
       });
     } catch {
       // Best-effort only.
     }
+  }
+
+  /**
+   * Builds the title/body (and, for messages, the collapseId/tag that make a
+   * burst of messages update one notification instead of stacking new ones)
+   * for a single push. Keeps all push copy in one place rather than
+   * scattering per-type formatting across the services that call create().
+   */
+  private async buildPushContent(
+    recipientId: string,
+    type: NotificationType,
+    payload: Prisma.InputJsonValue,
+  ): Promise<{ title: string; body: string; collapseId?: string; tag?: string }> {
+    const data = (payload ?? {}) as Record<string, unknown>;
+    const fallback = { title: 'Unwritten', body: PUSH_BODY[type] };
+
+    if (type === 'reaction' || type === 'reply') {
+      const thoughtId = typeof data.thoughtId === 'string' ? data.thoughtId : undefined;
+      const actorId = typeof data.actorId === 'string' ? data.actorId : undefined;
+      const [thought, actorNames] = await Promise.all([
+        thoughtId
+          ? this.prisma.thought.findUnique({ where: { id: thoughtId }, select: { text: true } })
+          : Promise.resolve(null),
+        actorId ? this.resolveActorNames([actorId]) : Promise.resolve(new Map<string, string>()),
+      ]);
+      const who = actorId ? (actorNames.get(actorId) ?? 'Someone') : 'Someone';
+      const snippet = thought?.text ? truncate(thought.text, 60) : 'your thought';
+      return {
+        title: who,
+        body: type === 'reaction' ? `reacted to: “${snippet}”` : `replied to: “${snippet}”`,
+      };
+    }
+
+    if (type === 'connection_request') {
+      const senderId = typeof data.senderId === 'string' ? data.senderId : undefined;
+      const profile = senderId
+        ? await this.prisma.userProfile.findUnique({ where: { userId: senderId }, select: { displayName: true } })
+        : null;
+      return { title: profile?.displayName ?? 'Someone', body: 'sent you a connection request' };
+    }
+
+    if (type === 'message') {
+      const conversationId = typeof data.conversationId === 'string' ? data.conversationId : undefined;
+      if (!conversationId) return fallback;
+
+      // Every still-unread message notification for this conversation
+      // (including the one just created) — this is what lets a burst of
+      // messages replace/update a single notification with all of them
+      // visible, instead of a new one appearing per message.
+      const unread = await this.prisma.notification.findMany({
+        where: {
+          userId: recipientId,
+          type: 'message',
+          readAt: null,
+          payload: { path: ['conversationId'], equals: conversationId },
+        },
+        orderBy: { createdAt: 'asc' },
+        take: 20,
+      });
+      const messageIds = unread
+        .map((n) => (n.payload as Record<string, unknown>).messageId)
+        .filter((id): id is string => typeof id === 'string');
+
+      const [messages, otherParticipant] = await Promise.all([
+        messageIds.length
+          ? this.prisma.message.findMany({
+              where: { id: { in: messageIds } },
+              orderBy: { createdAt: 'asc' },
+              select: { text: true },
+            })
+          : Promise.resolve([]),
+        this.prisma.conversationParticipant.findFirst({
+          where: { conversationId, userId: { not: recipientId } },
+          select: { userId: true },
+        }),
+      ]);
+      const senderProfile = otherParticipant
+        ? await this.prisma.userProfile.findUnique({
+            where: { userId: otherParticipant.userId },
+            select: { displayName: true },
+          })
+        : null;
+
+      const body = messages.length > 0 ? truncate(messages.map((m) => m.text).join('\n'), 1000) : fallback.body;
+      const collapseKey = `message:${conversationId}`;
+      return {
+        title: senderProfile?.displayName ?? 'Someone',
+        body,
+        collapseId: collapseKey,
+        // Android needs `tag` (not just `collapseId`) to replace a
+        // notification that's already showing, not just coalesce ones
+        // still in transit — see Expo's sending-notifications docs.
+        tag: collapseKey,
+      };
+    }
+
+    return fallback;
   }
 
   /**
