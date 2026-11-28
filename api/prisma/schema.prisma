@@ -70,6 +70,11 @@ enum ReportTargetType {
   reply
   profile
   message
+  // A profile reported specifically as suspected underage — kept distinct
+  // from a generic `profile` report so admins can pull up a dedicated age
+  // investigation queue (GET /admin/reports?targetType=underage_suspected)
+  // instead of it being buried in free-text reasons on ordinary reports.
+  underage_suspected
 }
 
 enum ReportStatus {
@@ -134,6 +139,12 @@ model UserProfile {
   bio                String?
   country             String?
   relationshipIntent RelationshipIntent @default(just_sharing)
+  // Nullable: optional for backward compatibility with profiles created
+  // before this field existed and clients that don't send it yet. Provided
+  // or not, it's never sufficient proof of age on its own — it's the first
+  // gate (UsersService.upsertProfile rejects an under-18 date outright),
+  // not a substitute for real age assurance.
+  dateOfBirth        DateTime?          @db.Date
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 

@@ -24,7 +24,10 @@ export class AdminReportsService {
    */
   async list(query: ListReportsQuery) {
     const reports = await this.prisma.report.findMany({
-      where: query.status ? { status: query.status } : undefined,
+      where: {
+        ...(query.status ? { status: query.status } : {}),
+        ...(query.targetType ? { targetType: query.targetType } : {}),
+      },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: query.limit,
       ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),

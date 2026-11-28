@@ -23,11 +23,13 @@ function reportContent(report: AdminReport) {
   if (report.thought) return { label: 'Thought', text: report.thought.text, deleted: !!report.thought.deletedAt };
   if (report.reply) return { label: 'Reply', text: report.reply.text, deleted: !!report.reply.deletedAt };
   if (report.message) return { label: 'Message', text: null, deleted: !!report.message.deletedAt };
-  return { label: 'Profile', text: report.reportedUserId ?? '—', deleted: false };
+  const label = report.targetType === 'underage_suspected' ? 'Suspected underage' : 'Profile';
+  return { label, text: report.reportedUserId ?? '—', deleted: false };
 }
 
 export default function ReportsPage() {
   const [status, setStatus] = useState<'open' | 'resolved' | 'dismissed'>('open');
+  const [ageQueueOnly, setAgeQueueOnly] = useState(false);
   const [reports, setReports] = useState<AdminReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +39,7 @@ export default function ReportsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    listReports({ status })
+    listReports({ status, targetType: ageQueueOnly ? 'underage_suspected' : undefined })
       .then((result) => {
         if (!cancelled) setReports(result.reports);
       })
@@ -50,7 +52,7 @@ export default function ReportsPage() {
     return () => {
       cancelled = true;
     };
-  }, [status]);
+  }, [status, ageQueueOnly]);
 
   const onResolve = async (reportId: string, action: ModerationActionType) => {
     await resolveReport(reportId, action, notes[reportId]?.trim() || undefined);
@@ -72,6 +74,14 @@ export default function ReportsPage() {
   return (
     <div>
       <h1 className="mb-6 text-xl font-semibold">Reports</h1>
+      <label className="mb-4 flex items-center gap-2 text-sm text-slate-600">
+        <input
+          type="checkbox"
+          checked={ageQueueOnly}
+          onChange={(e) => setAgeQueueOnly(e.target.checked)}
+        />
+        Age investigation queue only (suspected underage)
+      </label>
       <div className="mb-4 flex gap-2">
         {STATUS_TABS.map((tab) => (
           <button

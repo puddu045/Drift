@@ -287,7 +287,12 @@ export class ThoughtsService {
         reason: data.reason,
         ...(data.targetType === 'thought' ? { thoughtId: data.targetId } : {}),
         ...(data.targetType === 'reply' ? { replyId: data.targetId } : {}),
-        ...(data.targetType === 'profile' ? { reportedUserId: data.targetId } : {}),
+        // Both target a user account — 'underage_suspected' is kept as its
+        // own targetType (rather than folded into 'profile') so admins can
+        // pull up a dedicated age investigation queue.
+        ...(data.targetType === 'profile' || data.targetType === 'underage_suspected'
+          ? { reportedUserId: data.targetId }
+          : {}),
         ...(data.targetType === 'message' ? { messageId: data.targetId } : {}),
       },
     });

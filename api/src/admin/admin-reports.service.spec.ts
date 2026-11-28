@@ -27,6 +27,28 @@ describe('AdminReportsService', () => {
     service = moduleRef.get(AdminReportsService);
   });
 
+  describe('list', () => {
+    it('filters by targetType, letting the age-investigation queue pull up only suspected-underage reports', async () => {
+      prisma.report.findMany.mockResolvedValue([]);
+
+      await service.list({ targetType: 'underage_suspected', limit: 20 });
+
+      expect(prisma.report.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { targetType: 'underage_suspected' } }),
+      );
+    });
+
+    it('combines status and targetType filters', async () => {
+      prisma.report.findMany.mockResolvedValue([]);
+
+      await service.list({ status: 'open', targetType: 'underage_suspected', limit: 20 });
+
+      expect(prisma.report.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { status: 'open', targetType: 'underage_suspected' } }),
+      );
+    });
+  });
+
   describe('resolve', () => {
     it('404s for a missing report', async () => {
       prisma.report.findUnique.mockResolvedValue(null);

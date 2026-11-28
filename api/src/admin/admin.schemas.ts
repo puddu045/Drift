@@ -28,8 +28,13 @@ export const resolveReportSchema = z.object({
 export type ResolveReport = z.infer<typeof resolveReportSchema>;
 
 export const reportStatusSchema = z.enum(['open', 'reviewing', 'resolved', 'dismissed']);
+export const reportTargetTypeFilterSchema = z.enum(['thought', 'reply', 'profile', 'message', 'underage_suspected']);
 export const listReportsQuerySchema = z.object({
   status: reportStatusSchema.optional(),
+  // Lets the admin portal surface a dedicated age-investigation queue
+  // (targetType=underage_suspected) instead of it being buried among every
+  // other report type.
+  targetType: reportTargetTypeFilterSchema.optional(),
   cursor: z.uuid().optional(),
   limit: z.coerce.number().int().min(1).max(50).optional().default(20),
 });

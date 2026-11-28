@@ -21,7 +21,7 @@ export function setUserStatus(userId: string, status: 'active' | 'suspended' | '
 export type AdminReport = {
   id: string;
   reporterId: string;
-  targetType: 'thought' | 'reply' | 'message' | 'profile';
+  targetType: 'thought' | 'reply' | 'message' | 'profile' | 'underage_suspected';
   thoughtId: string | null;
   replyId: string | null;
   messageId: string | null;
@@ -37,9 +37,10 @@ export type AdminReport = {
   message: { id: string; deletedAt: string | null } | null;
 };
 
-export function listReports(params: { status?: string; cursor?: string }) {
+export function listReports(params: { status?: string; targetType?: string; cursor?: string }) {
   return api.get<{ reports: AdminReport[]; nextCursor: string | null }>('/admin/reports', {
     status: params.status,
+    targetType: params.targetType,
     cursor: params.cursor,
   });
 }

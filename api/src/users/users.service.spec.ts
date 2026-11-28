@@ -97,6 +97,47 @@ describe('UsersService', () => {
       prisma.userProfile.upsert.mockResolvedValue({ userId: 'u1', ...data });
       await expect(service.upsertProfile('u1', data)).resolves.toMatchObject({ userId: 'u1' });
     });
+
+    it('allows no dateOfBirth at all (backward compatible with clients that don\'t send it yet)', async () => {
+      prisma.userProfile.findUnique.mockResolvedValue(null);
+      prisma.userProfile.upsert.mockResolvedValue({ userId: 'u1', ...data });
+      await expect(service.upsertProfile('u1', data)).resolves.toMatchObject({ userId: 'u1' });
+      expect(prisma.userProfile.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({ update: expect.not.objectContaining({ dateOfBirth: expect.anything() }) }),
+      );
+    });
+
+    it('rejects a date of birth under 18 years ago, without writing anything', async () => {
+      const under18 = new Date();
+      under18.setUTCFullYear(under18.getUTCFullYear() - 17);
+      const dateOfBirth = under18.toISOString().slice(0, 10);
+
+      await expect(service.upsertProfile('u1', { ...data, dateOfBirth })).rejects.toThrow(BadRequestException);
+      expect(prisma.userProfile.findUnique).not.toHaveBeenCalled();
+      expect(prisma.userProfile.upsert).not.toHaveBeenCalled();
+    });
+
+    it('accepts a date of birth exactly 18 years ago today', async () => {
+      const exactly18 = new Date();
+      exactly18.setUTCFullYear(exactly18.getUTCFullYear() - 18);
+      const dateOfBirth = exactly18.toISOString().slice(0, 10);
+      prisma.userProfile.findUnique.mockResolvedValue(null);
+      prisma.userProfile.upsert.mockResolvedValue({ userId: 'u1', ...data, dateOfBirth });
+
+      await expect(service.upsertProfile('u1', { ...data, dateOfBirth })).resolves.toMatchObject({ userId: 'u1' });
+      expect(prisma.userProfile.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({ update: expect.objectContaining({ dateOfBirth: new Date(dateOfBirth) }) }),
+      );
+    });
+
+    it('rejects someone turning 18 later this year (18th birthday not yet reached)', async () => {
+      const notYet18 = new Date();
+      notYet18.setUTCFullYear(notYet18.getUTCFullYear() - 18);
+      notYet18.setUTCDate(notYet18.getUTCDate() + 1);
+      const dateOfBirth = notYet18.toISOString().slice(0, 10);
+
+      await expect(service.upsertProfile('u1', { ...data, dateOfBirth })).rejects.toThrow(BadRequestException);
+    });
   });
 
   describe('getPublicProfile', () => {

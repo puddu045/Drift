@@ -6,6 +6,20 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { dailyTranslateLimit, TranslationService } from '../translation/translation.service.js';
 import { SetInterests, UpdatePreferences, UpsertProfile } from './users.schemas.js';
 
+const MINIMUM_AGE_YEARS = 18;
+
+/** `dateOfBirth` is an ISO "YYYY-MM-DD" date string (validated by zod's `z.iso.date()`). */
+function isAtLeastAge(dateOfBirth: string, minAge: number): boolean {
+  const dob = new Date(dateOfBirth);
+  const now = new Date();
+  let age = now.getUTCFullYear() - dob.getUTCFullYear();
+  const hadBirthdayThisYear =
+    now.getUTCMonth() > dob.getUTCMonth() ||
+    (now.getUTCMonth() === dob.getUTCMonth() && now.getUTCDate() >= dob.getUTCDate());
+  if (!hadBirthdayThisYear) age -= 1;
+  return age >= minAge;
+}
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -55,6 +69,10 @@ export class UsersService {
   }
 
   async upsertProfile(userId: string, data: UpsertProfile) {
+    if (data.dateOfBirth && !isAtLeastAge(data.dateOfBirth, MINIMUM_AGE_YEARS)) {
+      throw new BadRequestException(`You must be at least ${MINIMUM_AGE_YEARS} years old to use this app.`);
+    }
+
     const existingUsername = await this.prisma.userProfile.findUnique({
       where: { username: data.username },
       select: { userId: true },
@@ -63,10 +81,13 @@ export class UsersService {
       throw new ConflictException('Username is already taken');
     }
 
+    const { dateOfBirth, ...rest } = data;
+    const profileData = { ...rest, ...(dateOfBirth ? { dateOfBirth: new Date(dateOfBirth) } : {}) };
+
     return this.prisma.userProfile.upsert({
       where: { userId },
-      update: data,
-      create: { userId, ...data },
+      update: profileData,
+      create: { userId, ...profileData },
     });
   }
 

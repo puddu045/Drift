@@ -14,6 +14,10 @@ export const upsertProfileSchema = z.object({
   country: z.string().trim().length(2).optional(),
   relationshipIntent: relationshipIntentSchema.optional(),
   photoUrl: z.url().optional(),
+  // Optional for backward compatibility with clients that don't collect
+  // this yet — see UsersService.upsertProfile for the 18+ enforcement this
+  // feeds, and UserProfile.dateOfBirth in the schema for why it's optional.
+  dateOfBirth: z.iso.date().optional(),
 });
 export type UpsertProfile = z.infer<typeof upsertProfileSchema>;
 
