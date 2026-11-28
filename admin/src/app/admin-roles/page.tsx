@@ -45,7 +45,6 @@ export default function AdminRolesPage() {
   const [searchError, setSearchError] = useState<string | null>(null);
 
   const load = () => {
-    setLoading(true);
     listAdminRoles()
       .then(setAdmins)
       .catch((err: unknown) => setError(describeError(err, 'Could not load admins.')))

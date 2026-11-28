@@ -57,7 +57,6 @@ export default function SupportPage() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
     listReports({ status, targetType: 'message' })
       .then((result) => {
         if (!cancelled) setTickets(result.reports);
