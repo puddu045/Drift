@@ -51,4 +51,18 @@ describe('DestinyService', () => {
       }),
     );
   });
+
+  it("only considers thoughts from active authors, excluding banned/suspended ones", async () => {
+    prisma.destinyAssignment.findUnique.mockResolvedValue(null);
+    prisma.block.findMany.mockResolvedValue([]);
+    prisma.thought.findMany.mockResolvedValue([]);
+
+    await expect(service.getToday('user-1')).rejects.toThrow(NotFoundException);
+
+    expect(prisma.thought.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ author: { status: 'active' } }),
+      }),
+    );
+  });
 });

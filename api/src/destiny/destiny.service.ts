@@ -47,6 +47,10 @@ export class DestinyService {
         deletedAt: null,
         authorId: { notIn: [...excludedAuthorIds] },
         id: { notIn: previouslyAssigned.map((a) => a.thoughtId) },
+        // A banned/suspended author's older public thoughts must never
+        // surface through Destiny — being removed from the rest of the app
+        // shouldn't still leave someone able to reach other users this way.
+        author: { status: 'active' },
       },
       select: { id: true },
       take: 200,
