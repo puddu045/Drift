@@ -20,7 +20,7 @@ Priority follows the spec's own P0/P1/P2 definition: P0 = critical vulnerabiliti
 | Search/filter by status | P1 | MISSING | `listUsersQuerySchema` has no `status` param |
 | Profile + account activity history | P1 | PARTIAL | Returns profile + bare counts, no timeline |
 | Email verification status | P1 | MISSING | No field |
-| Age verification/eligibility | P0 | PARTIAL (improved) | `UserProfile.dateOfBirth` now exists and is enforced (18+) when provided — see §13. Mobile onboarding doesn't collect it yet, so it's not yet universally enforced at registration. |
+| Age verification/eligibility | P0 | **FIXED** | `UserProfile.dateOfBirth` exists, is enforced (18+) server-side, and mobile onboarding now collects it as a required setup field — see §13. |
 | Login history / suspicious login detection | P1 | MISSING | No session/login model; login is 100% client-side Supabase |
 | Active session mgmt / remote revocation | P1 | MISSING | Stateless JWT, no session table (accepted-by-design per SECURITY_AUDIT.md, but means this specific control can't exist without an architecture change) |
 | Report/violation history per user | P1 | PARTIAL | Bare `reportsAgainst` count only, no itemized list |
@@ -185,7 +185,7 @@ Mostly already covered by the existing `SECURITY_AUDIT.md` pass; carried forward
 | Requirement | Priority | Status |
 |---|---|---|
 | Age eligibility policy / DOB field, prevent underage registration, age assurance, restrict pending-check accounts, prevent adult-minor interaction | **P0** | **MISSING, entirely.** No birth-date/age/eligibility field exists anywhere in the schema. |
-| Report suspected underage account | P0 | **FIXED** | `underage_suspected` is now its own report target type, not folded into generic profile reports — API-ready; not yet exposed as a choice in the mobile report UI |
+| Report suspected underage account | P0 | **FIXED** | `underage_suspected` is now its own report target type, and is exposed as a report reason on a public profile in the mobile app |
 | Age investigation queue | P0 | **FIXED** | `GET /admin/reports?targetType=underage_suspected`; admin portal's Reports page has an "age investigation queue only" filter |
 | Child-safety escalation procedure | P0 | MISSING | **Genuine product/legal decision** — see the question list below |
 
@@ -239,9 +239,10 @@ Mostly already covered by the existing `SECURITY_AUDIT.md` pass; carried forward
 
 1. **Age-assurance method/vendor**, if any beyond self-attestation — a paid service, which the spec itself says not to add without your approval. Current state is self-attestation only (a date-of-birth field), which the spec itself says is never sufficient alone.
 2. **Real child-safety escalation contact/process** (§4, §13) — not a placeholder; needs an actual name/email and an operational definition of "lawful evidence preservation" for this app.
-3. **Mobile UI touch-points for age gating** — the backend now enforces and can receive/queue this, but the mobile app doesn't yet collect date of birth at onboarding or expose "report as suspected underage" as a report reason. Want me to add those two small UI pieces, or hold off per the earlier no-mobile-UI-changes instruction?
-4. **Budget/appetite for real uptime monitoring** (§17): enable NestJS Observe (`npx @nestjs/observe link`, free tier exists per `AGENTS.md`) vs. a bare-bones in-house health endpoint only.
-5. **Feature-flag wiring** (§16): this is a sizable, cross-cutting change (12 separate gate points) — want it as the next priority, or should I move to the automated-moderation pipeline or GDPR data export first?
+3. **Budget/appetite for real uptime monitoring** (§17): enable NestJS Observe (`npx @nestjs/observe link`, free tier exists per `AGENTS.md`) vs. a bare-bones in-house health endpoint only.
+4. **Feature-flag wiring** (§16): this is a sizable, cross-cutting change (12 separate gate points) — want it as the next priority, or should I move to the automated-moderation pipeline or GDPR data export first?
+
+(Mobile UI for age gating — DOB collection at setup and a "suspected underage" report option — is now done.)
 
 ## What changed, across both passes
 
