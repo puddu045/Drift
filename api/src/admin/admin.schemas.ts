@@ -1,6 +1,25 @@
 import { z } from 'zod';
 
+import { ADMIN_ROLES } from '../auth/current-user.js';
+
 export const idParamSchema = z.uuid();
+
+export const adminRoleSchema = z.enum(ADMIN_ROLES);
+
+export const createAdminAccountSchema = z.object({
+  email: z.email(),
+  password: z.string().min(8).max(200),
+  adminRole: adminRoleSchema,
+});
+export type CreateAdminAccount = z.infer<typeof createAdminAccountSchema>;
+
+export const setAdminRoleSchema = z.object({ adminRole: adminRoleSchema });
+export type SetAdminRole = z.infer<typeof setAdminRoleSchema>;
+
+export const searchAdminCandidatesQuerySchema = z.object({
+  query: z.string().trim().min(1).max(200),
+});
+export type SearchAdminCandidatesQuery = z.infer<typeof searchAdminCandidatesQuerySchema>;
 
 export const adminUserStatusSchema = z.enum(['active', 'suspended', 'banned']);
 export const setUserStatusSchema = z.object({ status: adminUserStatusSchema });

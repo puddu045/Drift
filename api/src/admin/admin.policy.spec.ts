@@ -102,4 +102,12 @@ describe('AdminPolicy', () => {
     expect(policy.viewMessageEvidence(user)).toBe(false);
     expect(policy.manageFeatureFlags(user)).toBe(false);
   });
+
+  it('only super_admin can manage admin roles', () => {
+    expect(policy.manageAdminRoles(admin('super_admin'))).toBe(true);
+    expect(policy.manageAdminRoles(admin('security_admin'))).toBe(false);
+    expect(policy.manageAdminRoles(admin('moderator'))).toBe(false);
+    expect(policy.manageAdminRoles(admin('support'))).toBe(false);
+    expect(policy.manageAdminRoles(admin('readonly_admin'))).toBe(false);
+  });
 });

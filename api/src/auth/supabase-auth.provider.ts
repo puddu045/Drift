@@ -8,9 +8,7 @@ import {
 } from '@nestjs/authentication';
 
 import { UsersService } from '../users/users.service.js';
-import { AdminRole, AuthenticatedUser } from './current-user.js';
-
-const ADMIN_ROLES: readonly AdminRole[] = ['super_admin', 'moderator', 'support', 'security_admin', 'readonly_admin'];
+import { ADMIN_ROLES, AdminRole, AuthenticatedUser } from './current-user.js';
 
 function buildOptions(config: ConfigService): JwtBearerProviderOptions {
   const supabaseUrl = config.getOrThrow<string>('SUPABASE_URL');

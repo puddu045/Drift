@@ -1,10 +1,14 @@
 // The 5 admin permission tiers — see AdminPolicy for what each can do.
-// Assigned via Supabase app_metadata.adminRole (server-only writable, set
-// manually per admin account; see ADMIN_PORTAL_GUIDE.md). An admin with no
-// adminRole claim set defaults to 'super_admin' (see SupabaseAuthProvider) so
-// existing admin accounts configured before these tiers existed keep full
-// access without needing to be reconfigured.
-export type AdminRole = 'super_admin' | 'moderator' | 'support' | 'security_admin' | 'readonly_admin';
+// Assigned via Supabase app_metadata.adminRole (server-only writable — set
+// through the admin portal's Admin Roles page, which uses the Supabase
+// service-role key; see ADMIN_PORTAL_GUIDE.md). An admin with no adminRole
+// claim set defaults to 'super_admin' (see SupabaseAuthProvider) so admin
+// accounts configured before these tiers existed keep full access without
+// needing to be reconfigured. The single source of truth for the list (both
+// the TS type and, via z.enum(ADMIN_ROLES), every Zod schema that validates
+// one) — never redeclare this list elsewhere.
+export const ADMIN_ROLES = ['super_admin', 'moderator', 'support', 'security_admin', 'readonly_admin'] as const;
+export type AdminRole = (typeof ADMIN_ROLES)[number];
 
 // The shape @CurrentUser() resolves to for every authenticated request, once
 // SupabaseAuthProvider has verified the token and (if needed) provisioned the

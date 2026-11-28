@@ -11,7 +11,8 @@ type Ability =
   | 'viewAuditLog'
   | 'viewFeatureFlags'
   | 'manageFeatureFlags'
-  | 'viewDashboard';
+  | 'viewDashboard'
+  | 'manageAdminRoles';
 
 /**
  * Which of the 5 admin tiers (AdminRole) can do what. Deliberately a plain
@@ -37,6 +38,10 @@ const PERMISSIONS: Record<Ability, readonly AdminRole[]> = {
   viewFeatureFlags: ['super_admin', 'support', 'security_admin', 'readonly_admin'],
   manageFeatureFlags: ['super_admin', 'security_admin'],
   viewDashboard: ['super_admin', 'moderator', 'support', 'security_admin', 'readonly_admin'],
+  // Managing who else is an admin, and at what tier, is Super Admin only —
+  // granting this to any other tier would let it grant itself (or anyone)
+  // a higher tier, defeating the whole point of having tiers.
+  manageAdminRoles: ['super_admin'],
 };
 
 /**
@@ -97,6 +102,10 @@ export class AdminPolicy implements PolicyBefore<AuthenticatedUser> {
 
   viewDashboard(user: AuthenticatedUser | null) {
     return this.allows(user, 'viewDashboard');
+  }
+
+  manageAdminRoles(user: AuthenticatedUser | null) {
+    return this.allows(user, 'manageAdminRoles');
   }
 
   private allows(user: AuthenticatedUser | null, ability: Ability) {
