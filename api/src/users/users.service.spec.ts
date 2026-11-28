@@ -1,8 +1,9 @@
-import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, ServiceUnavailableException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { vi } from 'vitest';
 
 import { BlocksService } from '../blocks/blocks.service.js';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TranslationService } from '../translation/translation.service.js';
@@ -34,6 +35,7 @@ describe('UsersService', () => {
   const blocks = {
     isBlockedEitherWay: vi.fn().mockResolvedValue(false),
   };
+  const featureFlags = { isEnabled: vi.fn(), assertNotDisabled: vi.fn(), assertNoDisallowedLink: vi.fn() };
   let service: UsersService;
 
   beforeEach(async () => {
@@ -41,12 +43,16 @@ describe('UsersService', () => {
     translation.getPreferredLanguage.mockResolvedValue(null);
     translation.reserveDailyQuota.mockResolvedValue(true);
     blocks.isBlockedEitherWay.mockResolvedValue(false);
+    featureFlags.isEnabled.mockResolvedValue(false);
+    featureFlags.assertNotDisabled.mockResolvedValue(undefined);
+    featureFlags.assertNoDisallowedLink.mockResolvedValue(undefined);
     const moduleRef = await Test.createTestingModule({
       providers: [
         UsersService,
         { provide: PrismaService, useValue: prisma },
         { provide: TranslationService, useValue: translation },
         { provide: BlocksService, useValue: blocks },
+        { provide: FeatureFlagsService, useValue: featureFlags },
       ],
     }).compile();
     service = moduleRef.get(UsersService);
@@ -91,6 +97,46 @@ describe('UsersService', () => {
       prisma.userProfile.findUnique.mockResolvedValue({ userId: 'u1' });
       prisma.userProfile.upsert.mockResolvedValue({ userId: 'u1', ...data });
       await expect(service.upsertProfile('u1', data)).resolves.toMatchObject({ userId: 'u1' });
+    });
+
+    it('rejects creating a brand-new profile when registration_disabled is on', async () => {
+      prisma.userProfile.findUnique.mockResolvedValue(null);
+      featureFlags.assertNotDisabled.mockRejectedValue(
+        new ServiceUnavailableException('New account setup is temporarily disabled.'),
+      );
+      await expect(service.upsertProfile('u1', data)).rejects.toThrow(ServiceUnavailableException);
+      expect(prisma.userProfile.upsert).not.toHaveBeenCalled();
+    });
+
+    it('does not check registration_disabled when editing an existing profile', async () => {
+      prisma.userProfile.findUnique.mockResolvedValue({ userId: 'u1', photoUrl: null });
+      prisma.userProfile.upsert.mockResolvedValue({ userId: 'u1', ...data });
+      featureFlags.assertNotDisabled.mockRejectedValue(
+        new ServiceUnavailableException('New account setup is temporarily disabled.'),
+      );
+      await expect(service.upsertProfile('u1', data)).resolves.toMatchObject({ userId: 'u1' });
+    });
+
+    it('rejects changing the profile photo when uploads_disabled is on', async () => {
+      prisma.userProfile.findUnique.mockResolvedValue({ userId: 'u1', photoUrl: 'https://old.example/photo.jpg' });
+      featureFlags.assertNotDisabled.mockImplementation(async (key: string) => {
+        if (key === 'uploads_disabled') throw new ServiceUnavailableException('Profile photo uploads are temporarily disabled.');
+      });
+      await expect(
+        service.upsertProfile('u1', { ...data, photoUrl: 'https://new.example/photo.jpg' }),
+      ).rejects.toThrow(ServiceUnavailableException);
+      expect(prisma.userProfile.upsert).not.toHaveBeenCalled();
+    });
+
+    it('allows resaving the same photoUrl when uploads_disabled is on', async () => {
+      prisma.userProfile.findUnique.mockResolvedValue({ userId: 'u1', photoUrl: 'https://same.example/photo.jpg' });
+      prisma.userProfile.upsert.mockResolvedValue({ userId: 'u1', ...data });
+      featureFlags.assertNotDisabled.mockImplementation(async (key: string) => {
+        if (key === 'uploads_disabled') throw new ServiceUnavailableException('Profile photo uploads are temporarily disabled.');
+      });
+      await expect(
+        service.upsertProfile('u1', { ...data, photoUrl: 'https://same.example/photo.jpg' }),
+      ).resolves.toMatchObject({ userId: 'u1' });
     });
 
     it('allows a free username', async () => {

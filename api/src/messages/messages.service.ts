@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 
 import { BlocksService } from '../blocks/blocks.service.js';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { dailyTranslateLimit, TranslationService } from '../translation/translation.service.js';
@@ -13,6 +14,7 @@ export class MessagesService {
     private readonly notifications: NotificationsService,
     private readonly translation: TranslationService,
     private readonly blocks: BlocksService,
+    private readonly featureFlags: FeatureFlagsService,
   ) {}
 
   private async requireActiveParticipant(userId: string, conversationId: string) {
@@ -66,6 +68,8 @@ export class MessagesService {
   }
 
   async sendMessage(userId: string, conversationId: string, text: string) {
+    await this.featureFlags.assertNotDisabled('messaging_disabled', 'Messaging is temporarily disabled.');
+    await this.featureFlags.assertNoDisallowedLink(text);
     await this.requireActiveParticipant(userId, conversationId);
     const other = await this.prisma.conversationParticipant.findFirst({
       where: { conversationId, userId: { not: userId } },

@@ -1,8 +1,9 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { vi } from 'vitest';
 
 import { BlocksService } from '../blocks/blocks.service.js';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service.js';
 import { MutesService } from '../mutes/mutes.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -21,7 +22,7 @@ describe('ThoughtsService', () => {
     thoughtReply: { create: vi.fn(), findMany: vi.fn(), findUnique: vi.fn() },
     block: { findMany: vi.fn() },
     report: { create: vi.fn() },
-    userPreferences: { findMany: vi.fn() },
+    userPreferences: { findMany: vi.fn(), findUnique: vi.fn() },
     userProfile: { findMany: vi.fn() },
   };
   const notifications = { create: vi.fn() };
@@ -34,16 +35,21 @@ describe('ThoughtsService', () => {
   const blocks = {
     isBlockedEitherWay: vi.fn().mockResolvedValue(false),
   };
+  const featureFlags = { isEnabled: vi.fn(), assertNotDisabled: vi.fn(), assertNoDisallowedLink: vi.fn() };
   let service: ThoughtsService;
 
   beforeEach(async () => {
     vi.resetAllMocks();
     prisma.userPreferences.findMany.mockResolvedValue([]);
+    prisma.userPreferences.findUnique.mockResolvedValue(null);
     prisma.userProfile.findMany.mockResolvedValue([]);
     mutes.mutedAuthorIds.mockResolvedValue([]);
     translation.getPreferredLanguage.mockResolvedValue(null);
     blocks.isBlockedEitherWay.mockResolvedValue(false);
     translation.reserveDailyQuota.mockResolvedValue(true);
+    featureFlags.isEnabled.mockResolvedValue(false);
+    featureFlags.assertNotDisabled.mockResolvedValue(undefined);
+    featureFlags.assertNoDisallowedLink.mockResolvedValue(undefined);
     const moduleRef = await Test.createTestingModule({
       providers: [
         ThoughtsService,
@@ -52,6 +58,7 @@ describe('ThoughtsService', () => {
         { provide: MutesService, useValue: mutes },
         { provide: TranslationService, useValue: translation },
         { provide: BlocksService, useValue: blocks },
+        { provide: FeatureFlagsService, useValue: featureFlags },
       ],
     }).compile();
     service = moduleRef.get(ThoughtsService);
@@ -113,6 +120,49 @@ describe('ThoughtsService', () => {
     });
   });
 
+  describe('create', () => {
+    it('rejects when posting_disabled is on, writing nothing', async () => {
+      featureFlags.assertNotDisabled.mockRejectedValue(new ServiceUnavailableException('Posting is temporarily disabled.'));
+      await expect(service.create('author-1', { text: 'hi', mood: 'happy', isPublic: true })).rejects.toThrow(
+        ServiceUnavailableException,
+      );
+      expect(prisma.thought.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects a link when external_links_disabled is on', async () => {
+      featureFlags.assertNoDisallowedLink.mockRejectedValue(new ServiceUnavailableException('Links aren\'t allowed.'));
+      await expect(
+        service.create('author-1', { text: 'check out https://example.com', mood: 'happy', isPublic: true }),
+      ).rejects.toThrow(ServiceUnavailableException);
+      expect(prisma.thought.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects posting anonymously when anonymous_posting_disabled is on and the author hasn\'t revealed identity', async () => {
+      featureFlags.isEnabled.mockImplementation(async (key: string) => key === 'anonymous_posting_disabled');
+      prisma.userPreferences.findUnique.mockResolvedValue({ showIdentityOnContent: false });
+      await expect(service.create('author-1', { text: 'hi', mood: 'happy', isPublic: true })).rejects.toThrow(
+        ServiceUnavailableException,
+      );
+      expect(prisma.thought.create).not.toHaveBeenCalled();
+    });
+
+    it('allows posting when anonymous_posting_disabled is on but the author has revealed identity', async () => {
+      featureFlags.isEnabled.mockImplementation(async (key: string) => key === 'anonymous_posting_disabled');
+      prisma.userPreferences.findUnique.mockResolvedValue({ showIdentityOnContent: true });
+      prisma.thought.create.mockResolvedValue({ id: 't1' });
+      await expect(service.create('author-1', { text: 'hi', mood: 'happy', isPublic: true })).resolves.toMatchObject({
+        id: 't1',
+      });
+    });
+
+    it('creates normally when no flags are set', async () => {
+      prisma.thought.create.mockResolvedValue({ id: 't1' });
+      await expect(service.create('author-1', { text: 'hi', mood: 'happy', isPublic: true })).resolves.toMatchObject({
+        id: 't1',
+      });
+    });
+  });
+
   describe('reply', () => {
     it('404s when the caller and the thought\'s author have blocked each other', async () => {
       prisma.thought.findUnique.mockResolvedValue({ id: 't1', authorId: 'author-1', deletedAt: null });
@@ -126,6 +176,12 @@ describe('ThoughtsService', () => {
       prisma.thoughtReply.create.mockResolvedValue({ id: 'r1', authorId: 'viewer', text: 'hi' });
       prisma.userPreferences.findMany.mockResolvedValue([]);
       await expect(service.reply('viewer', 't1', { text: 'hi' })).resolves.toMatchObject({ id: 'r1' });
+    });
+
+    it('rejects when posting_disabled is on, without even checking for a block', async () => {
+      featureFlags.assertNotDisabled.mockRejectedValue(new ServiceUnavailableException('Posting is temporarily disabled.'));
+      await expect(service.reply('viewer', 't1', { text: 'hi' })).rejects.toThrow(ServiceUnavailableException);
+      expect(prisma.thought.findUnique).not.toHaveBeenCalled();
     });
   });
 
@@ -330,6 +386,14 @@ describe('ThoughtsService', () => {
   });
 
   describe('discover', () => {
+    it('rejects when universe_disabled is on', async () => {
+      featureFlags.assertNotDisabled.mockRejectedValue(
+        new ServiceUnavailableException('Universe discovery is temporarily disabled.'),
+      );
+      await expect(service.discover('viewer', { limit: 20 })).rejects.toThrow(ServiceUnavailableException);
+      expect(prisma.thought.findMany).not.toHaveBeenCalled();
+    });
+
     it('excludes authors blocked in either direction', async () => {
       prisma.block.findMany.mockResolvedValue([
         { blockerId: 'viewer', blockedId: 'blocked-by-me' },

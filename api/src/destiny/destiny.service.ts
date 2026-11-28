@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service.js';
 import { MutesService } from '../mutes/mutes.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -13,9 +14,12 @@ export class DestinyService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mutes: MutesService,
+    private readonly featureFlags: FeatureFlagsService,
   ) {}
 
   async getToday(userId: string) {
+    await this.featureFlags.assertNotDisabled('destiny_disabled', 'Destiny is temporarily disabled.');
+
     const today = startOfToday();
 
     const existing = await this.prisma.destinyAssignment.findUnique({

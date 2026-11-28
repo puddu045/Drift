@@ -10,6 +10,7 @@ import { BlocksModule } from './blocks/blocks.module.js';
 import { ConnectionsModule } from './connections/connections.module.js';
 import { DestinyModule } from './destiny/destiny.module.js';
 import { DevicesModule } from './devices/devices.module.js';
+import { FeatureFlagsModule } from './feature-flags/feature-flags.module.js';
 import { InterestsModule } from './interests/interests.module.js';
 import { MessagesModule } from './messages/messages.module.js';
 import { MutesModule } from './mutes/mutes.module.js';
@@ -27,6 +28,9 @@ import { UsersModule } from './users/users.module.js';
     // After AuthModule: its guard must populate request.user before
     // RateLimitModule's guard reads it (see that module's own comment).
     RateLimitModule,
+    // Same ordering requirement — MaintenanceModeGuard reads request.user to
+    // let admins through regardless of maintenance_mode.
+    FeatureFlagsModule,
     UsersModule,
     ThoughtsModule,
     BlocksModule,

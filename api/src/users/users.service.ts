@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 
 import { BlocksService } from '../blocks/blocks.service.js';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { dailyTranslateLimit, TranslationService } from '../translation/translation.service.js';
@@ -26,6 +27,7 @@ export class UsersService {
     private readonly prisma: PrismaService,
     private readonly translation: TranslationService,
     private readonly blocks: BlocksService,
+    private readonly featureFlags: FeatureFlagsService,
   ) {}
 
   /**
@@ -71,6 +73,17 @@ export class UsersService {
   async upsertProfile(userId: string, data: UpsertProfile) {
     if (data.dateOfBirth && !isAtLeastAge(data.dateOfBirth, MINIMUM_AGE_YEARS)) {
       throw new BadRequestException(`You must be at least ${MINIMUM_AGE_YEARS} years old to use this app.`);
+    }
+
+    const existingProfile = await this.prisma.userProfile.findUnique({
+      where: { userId },
+      select: { photoUrl: true },
+    });
+    if (!existingProfile) {
+      await this.featureFlags.assertNotDisabled('registration_disabled', 'New account setup is temporarily disabled.');
+    }
+    if (data.photoUrl && data.photoUrl !== existingProfile?.photoUrl) {
+      await this.featureFlags.assertNotDisabled('uploads_disabled', 'Profile photo uploads are temporarily disabled.');
     }
 
     const existingUsername = await this.prisma.userProfile.findUnique({

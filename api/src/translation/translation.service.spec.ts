@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { afterEach, vi } from 'vitest';
 
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TranslationService } from './translation.service.js';
 
@@ -15,6 +16,7 @@ describe('TranslationService', () => {
     translationQuota: { findUnique: vi.fn(), count: vi.fn(), create: vi.fn() },
     userPreferences: { findUnique: vi.fn() },
   };
+  const featureFlags = { isEnabled: vi.fn(), assertNotDisabled: vi.fn(), assertNoDisallowedLink: vi.fn() };
   let service: TranslationService;
   const originalApiKey = process.env.GOOGLE_TRANSLATE_API_KEY;
   const originalLimit = process.env.TRANSLATION_MONTHLY_CHAR_LIMIT;
@@ -42,8 +44,15 @@ describe('TranslationService', () => {
     mockTranslationLookups({});
     prisma.translationUsage.findUnique.mockResolvedValue(null);
     prisma.translationUsage.updateMany.mockResolvedValue({ count: 1 });
+    featureFlags.isEnabled.mockResolvedValue(false);
+    featureFlags.assertNotDisabled.mockResolvedValue(undefined);
+    featureFlags.assertNoDisallowedLink.mockResolvedValue(undefined);
     const moduleRef = await Test.createTestingModule({
-      providers: [TranslationService, { provide: PrismaService, useValue: prisma }],
+      providers: [
+        TranslationService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: FeatureFlagsService, useValue: featureFlags },
+      ],
     }).compile();
     service = moduleRef.get(TranslationService);
   });

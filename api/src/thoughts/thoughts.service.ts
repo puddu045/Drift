@@ -1,6 +1,13 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 
 import { BlocksService } from '../blocks/blocks.service.js';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service.js';
 import { MutesService } from '../mutes/mutes.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -23,6 +30,7 @@ export class ThoughtsService {
     private readonly mutes: MutesService,
     private readonly translation: TranslationService,
     private readonly blocks: BlocksService,
+    private readonly featureFlags: FeatureFlagsService,
   ) {}
 
   /**
@@ -95,6 +103,20 @@ export class ThoughtsService {
   }
 
   async create(authorId: string, data: CreateThought) {
+    await this.featureFlags.assertNotDisabled('posting_disabled', 'Posting is temporarily disabled.');
+    await this.featureFlags.assertNoDisallowedLink(data.text);
+    if (await this.featureFlags.isEnabled('anonymous_posting_disabled')) {
+      const preferences = await this.prisma.userPreferences.findUnique({
+        where: { userId: authorId },
+        select: { showIdentityOnContent: true },
+      });
+      if (!preferences?.showIdentityOnContent) {
+        throw new ServiceUnavailableException(
+          'Anonymous posting is temporarily disabled — reveal your identity in settings to post, or try again later.',
+        );
+      }
+    }
+
     return this.prisma.thought.create({
       data: { authorId, text: data.text, mood: data.mood, isPublic: data.isPublic },
     });
@@ -105,6 +127,8 @@ export class ThoughtsService {
    * A user's own thoughts never appear here; see listMine for those.
    */
   async discover(viewerId: string, query: DiscoverQuery) {
+    await this.featureFlags.assertNotDisabled('universe_disabled', 'Universe discovery is temporarily disabled.');
+
     const [blocks, mutedIds] = await Promise.all([
       this.prisma.block.findMany({
         where: { OR: [{ blockerId: viewerId }, { blockedId: viewerId }] },
@@ -263,6 +287,9 @@ export class ThoughtsService {
   }
 
   async reply(userId: string, thoughtId: string, data: CreateReply) {
+    await this.featureFlags.assertNotDisabled('posting_disabled', 'Posting is temporarily disabled.');
+    await this.featureFlags.assertNoDisallowedLink(data.text);
+
     const thought = await this.prisma.thought.findUnique({ where: { id: thoughtId } });
     if (!thought || thought.deletedAt) throw new NotFoundException('Thought not found');
     if (thought.authorId !== userId && (await this.blocks.isBlockedEitherWay(userId, thought.authorId))) {

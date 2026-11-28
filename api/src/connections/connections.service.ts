@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 
 import { BlocksService } from '../blocks/blocks.service.js';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateRequest } from './connections.schemas.js';
@@ -11,9 +12,14 @@ export class ConnectionsService {
     private readonly prisma: PrismaService,
     private readonly blocks: BlocksService,
     private readonly notifications: NotificationsService,
+    private readonly featureFlags: FeatureFlagsService,
   ) {}
 
   async sendRequest(senderId: string, data: CreateRequest) {
+    await this.featureFlags.assertNotDisabled(
+      'connections_disabled',
+      'Sending connection requests is temporarily disabled.',
+    );
     const { recipientId, introMessage } = data;
     if (senderId === recipientId) throw new BadRequestException('Cannot connect with yourself');
 

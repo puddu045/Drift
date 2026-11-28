@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { Injectable, Logger } from '@nestjs/common';
 
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -88,7 +89,10 @@ export class TranslationService {
   // sufficient (the DB cache below is what de-dupes across time/instances).
   private readonly inFlight = new Map<string, Promise<string>>();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly featureFlags: FeatureFlagsService,
+  ) {}
 
   /** Null means "show content exactly as written" — no preference set. */
   async getPreferredLanguage(userId: string): Promise<string | null> {
@@ -121,7 +125,11 @@ export class TranslationService {
     if (texts.length === 0) return [];
     const apiKey = process.env.GOOGLE_TRANSLATE_API_KEY;
     const results = [...texts];
-    if (!apiKey) return results;
+    // Same fallback as every other reason translation doesn't happen (no
+    // API key, quota exhausted, the call itself failing) — showing
+    // untranslated content is an acceptable degradation, consistent with
+    // this method's existing "never throws" contract.
+    if (!apiKey || (await this.featureFlags.isEnabled('translation_disabled'))) return results;
 
     const hashes = texts.map(hashText);
     const candidateIndexes = texts.map((_, i) => i).filter((i) => needsTranslation(texts[i]));

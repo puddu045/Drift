@@ -1,12 +1,16 @@
 import { Injectable } from '@nestjs/common';
 
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SetFeatureFlag } from './admin.schemas.js';
 
 @Injectable()
 export class AdminFeatureFlagsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly featureFlags: FeatureFlagsService,
+  ) {}
 
   async list() {
     return this.prisma.featureFlag.findMany({ orderBy: { key: 'asc' } });
@@ -18,6 +22,7 @@ export class AdminFeatureFlagsService {
       update: { enabled: data.enabled, payload: data.payload ?? Prisma.JsonNull },
       create: { key, enabled: data.enabled, payload: data.payload ?? Prisma.JsonNull },
     });
+    this.featureFlags.invalidate(key);
     await this.prisma.auditLog.create({
       data: {
         actorId: adminId,
@@ -32,6 +37,7 @@ export class AdminFeatureFlagsService {
 
   async delete(adminId: string, key: string) {
     await this.prisma.featureFlag.delete({ where: { key } });
+    this.featureFlags.invalidate(key);
     await this.prisma.auditLog.create({
       data: { actorId: adminId, action: 'feature_flag.deleted', targetType: 'feature_flag', targetId: key },
     });

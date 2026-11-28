@@ -5,6 +5,24 @@ import { FormEvent, useEffect, useState } from 'react';
 import { ApiError } from '@/lib/api';
 import { deleteFeatureFlag, FeatureFlag, listFeatureFlags, setFeatureFlag } from '@/lib/admin-api';
 
+// The only keys the app actually reads (api/src/feature-flags/feature-flags.service.ts,
+// FEATURE_FLAG_KEYS) — any other key can still be created here, but won't do
+// anything. Kept in sync by hand; shown as quick-add buttons so a typo
+// doesn't silently create a no-op flag.
+const KNOWN_FLAG_KEYS = [
+  'registration_disabled',
+  'posting_disabled',
+  'universe_disabled',
+  'destiny_disabled',
+  'connections_disabled',
+  'messaging_disabled',
+  'anonymous_posting_disabled',
+  'uploads_disabled',
+  'external_links_disabled',
+  'translation_disabled',
+  'maintenance_mode',
+];
+
 export default function FeatureFlagsPage() {
   const [flags, setFlags] = useState<FeatureFlag[]>([]);
   const [loading, setLoading] = useState(true);
@@ -50,11 +68,29 @@ export default function FeatureFlagsPage() {
     <div>
       <h1 className="mb-6 text-xl font-semibold">Feature flags</h1>
 
+      <p className="mb-2 text-sm text-slate-500">
+        Known keys the app actually reads — click to add one, already-added keys are hidden below:
+      </p>
+      <div className="mb-4 flex flex-wrap gap-2">
+        {KNOWN_FLAG_KEYS.filter((key) => !flags.some((f) => f.key === key)).map((key) => (
+          <button
+            key={key}
+            onClick={async () => {
+              const created = await setFeatureFlag(key, false);
+              setFlags((prev) => [...prev, created].sort((a, b) => a.key.localeCompare(b.key)));
+            }}
+            className="rounded border border-slate-300 px-2 py-1 font-mono text-xs hover:bg-slate-50"
+          >
+            + {key}
+          </button>
+        ))}
+      </div>
+
       <form onSubmit={onCreate} className="mb-6 flex gap-2">
         <input
           value={newKey}
           onChange={(e) => setNewKey(e.target.value)}
-          placeholder="new_flag_key"
+          placeholder="other_flag_key"
           className="w-64 rounded border border-slate-300 px-3 py-2"
         />
         <button type="submit" className="rounded bg-slate-900 px-4 py-2 text-white">

@@ -2,6 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { vi } from 'vitest';
 
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service.js';
 import { MutesService } from '../mutes/mutes.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DestinyService } from './destiny.service.js';
@@ -13,17 +14,22 @@ describe('DestinyService', () => {
     thought: { findMany: vi.fn() },
   };
   const mutes = { mutedAuthorIds: vi.fn() };
+  const featureFlags = { isEnabled: vi.fn(), assertNotDisabled: vi.fn(), assertNoDisallowedLink: vi.fn() };
   let service: DestinyService;
 
   beforeEach(async () => {
     vi.resetAllMocks();
     mutes.mutedAuthorIds.mockResolvedValue([]);
     prisma.destinyAssignment.findMany.mockResolvedValue([]);
+    featureFlags.isEnabled.mockResolvedValue(false);
+    featureFlags.assertNotDisabled.mockResolvedValue(undefined);
+    featureFlags.assertNoDisallowedLink.mockResolvedValue(undefined);
     const moduleRef = await Test.createTestingModule({
       providers: [
         DestinyService,
         { provide: PrismaService, useValue: prisma },
         { provide: MutesService, useValue: mutes },
+        { provide: FeatureFlagsService, useValue: featureFlags },
       ],
     }).compile();
     service = moduleRef.get(DestinyService);
