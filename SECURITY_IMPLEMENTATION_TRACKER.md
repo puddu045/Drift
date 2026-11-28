@@ -58,7 +58,7 @@ Priority follows the spec's own P0/P1/P2 definition: P0 = critical vulnerabiliti
 | Unique report reference numbers | P1 | PARTIAL | Every report has a UUID, but it's never surfaced as a user-facing reference number |
 | Automatic severity classification + priority tiers | P1 | MISSING | No severity field at all |
 | Pending/investigating/resolved/dismissed statuses | P1 | PARTIAL | Enum has `open/reviewing/resolved/dismissed`, but nothing ever transitions a report into `reviewing` |
-| Moderator assignment | P1 | MISSING | No `assignedAdminId` field |
+| Moderator assignment | P1 | **FIXED** | `Report.assignedAdminId` + `PATCH /admin/reports/:reportId/assign`; surfaced as ticket assignment on the admin portal's new Support page |
 | Secure evidence collection | P1 | MISSING | No evidence/attachment model |
 | Investigation notes (ongoing, not just at resolution) | P1 | PARTIAL | Only exists at resolution time |
 | Related report history (same user/target) | P1 | MISSING | No grouping query exists |
@@ -171,7 +171,7 @@ Mostly already covered by the existing `SECURITY_AUDIT.md` pass; carried forward
 | Report resolution logged | — | IMPLEMENTED | |
 | **Private message evidence access logged** | **P0** | **FIXED THIS PASS** | New `report.message_evidence_viewed` audit entry on every access |
 | Anonymous identity access logged | P0 | MISSING | No dedicated reveal-identity endpoint/workflow exists yet (§7) |
-| Permission changes logged | P1 | MISSING | No permission/role-management endpoint exists |
+| Permission changes logged | P1 | **FIXED** | Every Admin Roles action (create/grant/change/revoke) writes an `admin_role.*` audit entry |
 | Configuration changes logged | — | IMPLEMENTED | Feature-flag changes audited |
 | Data exports/deletions logged | — | N/A today | Feature doesn't exist yet |
 | Admin id/timestamp/action/target/reason/case-ref/before-after | P1 | PARTIAL | Captures actor/action/target/timestamp/metadata; no dedicated `reason` or `caseReference` field, and nothing enforces a reason on sensitive actions like `setStatus` |
@@ -243,6 +243,16 @@ Mostly already covered by the existing `SECURITY_AUDIT.md` pass; carried forward
 4. **What's next**: GDPR data export, the security monitoring dashboard, admin reauthentication/session-timeout, or come back to the automated moderation pipeline (explicitly deferred per your decision — keyword/spam/link-based, no paid CSAM vendor)?
 
 (Mobile UI for age gating, and feature-flag wiring, are both now done.)
+
+## What changed, pass 4: Admin Roles + Support (ticket assignment) + Analytics, admin portal redesign
+
+Following your go-ahead on the Supabase service-role key, and the decision to reuse Reports (not a separate ticket model) for Support:
+- New `api/src/admin/supabase-admin.service.ts` — wraps `@supabase/supabase-js`'s Admin API (`SUPABASE_SERVICE_ROLE_KEY`, unset by default). New `AdminRolesService`/`Controller`: list admins, create a pre-confirmed admin account, grant/change/revoke access — Super Admin only, audit-logged, can't change/revoke your own access.
+- `Report.assignedAdminId` + `PATCH /admin/reports/:reportId/assign` — closes §4's "moderator assignment" gap. A separate, less-privileged `GET /admin/reports/assignable-admins` (gated by `resolveReports`, not `manageAdminRoles`) backs the assignee picker so a Moderator can use it without needing Super Admin.
+- `GET /admin/analytics` — user/content/connection/report/moderation/translation metrics beyond the original 5-stat dashboard.
+- Admin portal: left sidebar (style only — not the unrelated flights/airports feature set from the reference screenshot), consistent white-card styling throughout, three new pages (Admin Roles, Support, Analytics).
+
+**Still needs your action**: Admin Roles does nothing in production until `SUPABASE_SERVICE_ROLE_KEY` is set directly in Render's environment variables (never in a tracked file) — see .env.example for what it is and where to get it.
 
 ## What changed, across both passes
 
