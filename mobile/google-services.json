@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "563777108787",
+    "project_id": "drift-36ae9",
+    "storage_bucket": "drift-36ae9.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:563777108787:android:fa9ec60921497fc9291c46",
+        "android_client_info": {
+          "package_name": "com.puddu045.drift"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB4M76q8vlf0kcu9AX_Q6ZcKyryrvXYeTA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
