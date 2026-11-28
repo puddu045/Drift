@@ -3,6 +3,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AssignReport, ListReportsQuery, ResolveReport, ViewMessageEvidence } from './admin.schemas.js';
+import { enrichAdminUsers, SupabaseAdminService } from './supabase-admin.service.js';
 
 /** Actions that both close out a report and warrant a status change on its target. */
 const STATUS_BY_ACTION: Partial<Record<ResolveReport['action'], 'suspended' | 'banned'>> = {
@@ -12,7 +13,18 @@ const STATUS_BY_ACTION: Partial<Record<ResolveReport['action'], 'suspended' | 'b
 
 @Injectable()
 export class AdminReportsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly supabaseAdmin: SupabaseAdminService,
+  ) {}
+
+  /** Who a report/ticket can be assigned to — anyone who can resolve
+   * reports needs this list, not just a Super Admin (unlike the Admin
+   * Roles page itself), so it's deliberately not gated the same way. */
+  async listAssignableAdmins() {
+    const admins = await this.supabaseAdmin.listAdmins();
+    return enrichAdminUsers(this.prisma, admins);
+  }
 
   /**
    * Thought/reply text is already content the author chose to publish (even

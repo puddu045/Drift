@@ -25,6 +25,12 @@ export class AdminReportsController {
     return this.reports.list(query);
   }
 
+  @Get('assignable-admins')
+  @Can(AdminPolicy, 'resolveReports')
+  listAssignableAdmins() {
+    return this.reports.listAssignableAdmins();
+  }
+
   @Post(':reportId/resolve')
   @HttpCode(200)
   @Can(AdminPolicy, 'resolveReports')

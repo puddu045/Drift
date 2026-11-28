@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AdminReportsService } from './admin-reports.service.js';
+import { SupabaseAdminService } from './supabase-admin.service.js';
 
 describe('AdminReportsService', () => {
   const prisma = {
@@ -13,18 +14,38 @@ describe('AdminReportsService', () => {
     thoughtReply: { update: vi.fn() },
     message: { update: vi.fn() },
     user: { update: vi.fn() },
+    userProfile: { findMany: vi.fn() },
     auditLog: { create: vi.fn() },
     $transaction: vi.fn(),
   };
+  const supabaseAdmin = { listAdmins: vi.fn() };
   let service: AdminReportsService;
 
   beforeEach(async () => {
     vi.resetAllMocks();
     prisma.$transaction.mockImplementation(async (ops: unknown[]) => ops);
+    prisma.userProfile.findMany.mockResolvedValue([]);
     const moduleRef = await Test.createTestingModule({
-      providers: [AdminReportsService, { provide: PrismaService, useValue: prisma }],
+      providers: [
+        AdminReportsService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: SupabaseAdminService, useValue: supabaseAdmin },
+      ],
     }).compile();
     service = moduleRef.get(AdminReportsService);
+  });
+
+  describe('listAssignableAdmins', () => {
+    it('enriches Supabase admins with our own profile data', async () => {
+      supabaseAdmin.listAdmins.mockResolvedValue([
+        { id: 'mod-1', email: 'mod@x.com', role: 'admin', adminRole: 'moderator' },
+      ]);
+      prisma.userProfile.findMany.mockResolvedValue([{ userId: 'mod-1', displayName: 'Mod', username: 'mod1' }]);
+
+      await expect(service.listAssignableAdmins()).resolves.toEqual([
+        { id: 'mod-1', email: 'mod@x.com', role: 'admin', adminRole: 'moderator', displayName: 'Mod', username: 'mod1' },
+      ]);
+    });
   });
 
   describe('list', () => {

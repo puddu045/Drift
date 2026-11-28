@@ -3,9 +3,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateAdminAccount, SetAdminRole } from './admin.schemas.js';
-import { SupabaseAdminService, SupabaseAdminUser } from './supabase-admin.service.js';
-
-type EnrichedAdminUser = SupabaseAdminUser & { displayName: string | null; username: string | null };
+import { EnrichedAdminUser, enrichAdminUsers, SupabaseAdminService } from './supabase-admin.service.js';
 
 @Injectable()
 export class AdminRolesService {
@@ -14,23 +12,9 @@ export class AdminRolesService {
     private readonly supabaseAdmin: SupabaseAdminService,
   ) {}
 
-  private async enrich(users: SupabaseAdminUser[]): Promise<EnrichedAdminUser[]> {
-    if (users.length === 0) return [];
-    const profiles = await this.prisma.userProfile.findMany({
-      where: { userId: { in: users.map((u) => u.id) } },
-      select: { userId: true, displayName: true, username: true },
-    });
-    const byId = new Map(profiles.map((p) => [p.userId, p]));
-    return users.map((u) => ({
-      ...u,
-      displayName: byId.get(u.id)?.displayName ?? null,
-      username: byId.get(u.id)?.username ?? null,
-    }));
-  }
-
   async list(): Promise<EnrichedAdminUser[]> {
     const admins = await this.supabaseAdmin.listAdmins();
-    return this.enrich(admins);
+    return enrichAdminUsers(this.prisma, admins);
   }
 
   /** Candidates for "Grant admin access" — existing accounts that aren't
@@ -39,7 +23,7 @@ export class AdminRolesService {
   async searchCandidates(query: string): Promise<EnrichedAdminUser[]> {
     const matches = await this.supabaseAdmin.searchUsersByEmail(query);
     const nonAdmins = matches.filter((u) => u.role !== 'admin');
-    return this.enrich(nonAdmins);
+    return enrichAdminUsers(this.prisma, nonAdmins);
   }
 
   async createAccount(actorId: string, data: CreateAdminAccount) {

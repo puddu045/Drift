@@ -63,6 +63,15 @@ export function assignReport(reportId: string, adminId: string | null) {
   return api.patch<AdminReport>(`/admin/reports/${reportId}/assign`, { adminId });
 }
 
+export type AssignableAdmin = { id: string; email: string | null; displayName: string | null };
+
+/** Unlike listAdminRoles() below, this is available to anyone who can
+ * resolve reports (not just Super Admin) — it's just "who can this be
+ * assigned to", not admin role management. */
+export function listAssignableAdmins() {
+  return api.get<AssignableAdmin[]>('/admin/reports/assignable-admins');
+}
+
 export type AuditLogEntry = {
   id: string;
   actorId: string;

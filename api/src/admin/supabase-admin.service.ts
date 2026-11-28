@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 import { AdminRole } from '../auth/current-user.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 
 export type SupabaseAdminUser = {
   id: string;
@@ -10,6 +11,29 @@ export type SupabaseAdminUser = {
   role: 'user' | 'admin';
   adminRole: AdminRole | null;
 };
+
+export type EnrichedAdminUser = SupabaseAdminUser & { displayName: string | null; username: string | null };
+
+/** Adds this app's own profile data (display name/username) to a list of
+ * Supabase accounts — shared by anything that needs to show an admin's name
+ * rather than a bare email, e.g. the Admin Roles page and the Support
+ * page's assignee picker. */
+export async function enrichAdminUsers(
+  prisma: PrismaService,
+  users: SupabaseAdminUser[],
+): Promise<EnrichedAdminUser[]> {
+  if (users.length === 0) return [];
+  const profiles = await prisma.userProfile.findMany({
+    where: { userId: { in: users.map((u) => u.id) } },
+    select: { userId: true, displayName: true, username: true },
+  });
+  const byId = new Map(profiles.map((p) => [p.userId, p]));
+  return users.map((u) => ({
+    ...u,
+    displayName: byId.get(u.id)?.displayName ?? null,
+    username: byId.get(u.id)?.username ?? null,
+  }));
+}
 
 function toAdminUser(user: { id: string; email?: string; app_metadata?: Record<string, unknown> }): SupabaseAdminUser {
   const isAdmin = user.app_metadata?.role === 'admin';
