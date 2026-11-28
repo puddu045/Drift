@@ -14,7 +14,7 @@ const GOOGLE_TRANSLATE_URL = 'https://translation.googleapis.com/language/transl
 // free tier (500,000 characters/month) even if usage estimates drift. Read
 // live (not a module-level constant) so it reflects the current env value
 // on every call, not just whatever it was at process start.
-function monthlyCharLimit(): number {
+export function monthlyCharLimit(): number {
   return Number(process.env.TRANSLATION_MONTHLY_CHAR_LIMIT) || 450_000;
 }
 const WARNING_THRESHOLDS = [0.8, 0.9];
@@ -64,7 +64,7 @@ function needsTranslation(text: string): boolean {
   return true;
 }
 
-function currentMonthKey(): string {
+export function currentMonthKey(): string {
   const now = new Date();
   return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
 }

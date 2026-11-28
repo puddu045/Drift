@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { AuthorizationModule } from '@nestjs/authorization';
 
+import { AdminAnalyticsController } from './admin-analytics.controller.js';
+import { AdminAnalyticsService } from './admin-analytics.service.js';
 import { AdminAuditLogController } from './admin-audit-log.controller.js';
 import { AdminAuditLogService } from './admin-audit-log.service.js';
 import { AdminDashboardController } from './admin-dashboard.controller.js';
@@ -31,6 +33,7 @@ import { SupabaseAdminService } from './supabase-admin.service.js';
     AdminFeatureFlagsController,
     AdminDashboardController,
     AdminRolesController,
+    AdminAnalyticsController,
   ],
   providers: [
     AdminPolicy,
@@ -41,6 +44,7 @@ import { SupabaseAdminService } from './supabase-admin.service.js';
     AdminDashboardService,
     AdminRolesService,
     SupabaseAdminService,
+    AdminAnalyticsService,
   ],
 })
 export class AdminModule {}
