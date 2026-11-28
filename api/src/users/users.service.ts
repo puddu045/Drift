@@ -91,6 +91,35 @@ export class UsersService {
     });
   }
 
+  /**
+   * Self-service account deletion (GDPR right-to-erasure), per the decision
+   * to anonymize rather than hard-delete: thoughts/replies/messages stay —
+   * so a deletion doesn't blow a hole in someone else's conversation or
+   * thread — but every personally-identifying field is scrubbed, and the
+   * account itself can never sign in again (status !== 'active' is checked
+   * on every request in SupabaseAuthProvider, so this takes effect on the
+   * user's very next request even with their still-valid access token).
+   * Username is set from the user's own id, not a short fragment of it, so
+   * it can never collide with a real or another deleted account's username.
+   */
+  async deleteOwnAccount(userId: string) {
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: userId }, data: { status: 'deleted', deletedAt: new Date() } }),
+      this.prisma.userProfile.updateMany({
+        where: { userId },
+        data: {
+          displayName: 'Deleted user',
+          username: `deleted_${userId}`,
+          photoUrl: null,
+          bio: null,
+          country: null,
+          dateOfBirth: null,
+        },
+      }),
+      this.prisma.deviceToken.deleteMany({ where: { userId } }),
+    ]);
+  }
+
   /** Public-safe view of another user's profile, honoring their privacy settings. */
   async getPublicProfile(viewerId: string, userId: string) {
     if (await this.blocks.isBlockedEitherWay(viewerId, userId)) {

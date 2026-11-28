@@ -17,11 +17,12 @@ function uniqueConstraintError() {
 
 describe('UsersService', () => {
   const prisma = {
-    user: { upsert: vi.fn(), findUniqueOrThrow: vi.fn() },
-    userProfile: { findUnique: vi.fn(), upsert: vi.fn() },
+    user: { upsert: vi.fn(), findUniqueOrThrow: vi.fn(), update: vi.fn() },
+    userProfile: { findUnique: vi.fn(), upsert: vi.fn(), updateMany: vi.fn() },
     userPreferences: { findUnique: vi.fn() },
     userInterest: { findMany: vi.fn(), deleteMany: vi.fn(), createMany: vi.fn() },
     interest: { count: vi.fn() },
+    deviceToken: { deleteMany: vi.fn() },
     $transaction: vi.fn(),
   };
   const translation = {
@@ -137,6 +138,34 @@ describe('UsersService', () => {
       const dateOfBirth = notYet18.toISOString().slice(0, 10);
 
       await expect(service.upsertProfile('u1', { ...data, dateOfBirth })).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('deleteOwnAccount', () => {
+    it('marks the user deleted, scrubs profile PII, and removes device tokens, all in one transaction', async () => {
+      prisma.$transaction.mockResolvedValue(undefined);
+
+      await service.deleteOwnAccount('u1');
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      const ops = prisma.$transaction.mock.calls[0][0];
+      expect(ops).toHaveLength(3);
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'u1' },
+        data: { status: 'deleted', deletedAt: expect.any(Date) },
+      });
+      expect(prisma.userProfile.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'u1' },
+        data: expect.objectContaining({
+          displayName: 'Deleted user',
+          username: 'deleted_u1',
+          photoUrl: null,
+          bio: null,
+          country: null,
+          dateOfBirth: null,
+        }),
+      });
+      expect(prisma.deviceToken.deleteMany).toHaveBeenCalledWith({ where: { userId: 'u1' } });
     });
   });
 

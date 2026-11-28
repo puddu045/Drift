@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, NotFoundException, Param, Patch, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, Put } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { Throttle } from '@nestjs/throttler';
 
@@ -55,6 +55,13 @@ export class UsersController {
   @Get('me/translation-usage')
   async getMyTranslationUsage(@CurrentUser() user: AuthenticatedUser) {
     return this.users.getTranslationUsage(user.id);
+  }
+
+  @Delete('me')
+  @HttpCode(200)
+  async deleteOwnAccount(@CurrentUser() user: AuthenticatedUser) {
+    await this.users.deleteOwnAccount(user.id);
+    return { status: 'deleted' };
   }
 
   @Get(':userId')
