@@ -6,7 +6,7 @@ Status values: **IMPLEMENTED** (verified end-to-end) · **PARTIAL** (exists but 
 
 Priority follows the spec's own P0/P1/P2 definition: P0 = critical vulnerabilities + mandatory pre-launch safety controls; P1 = important moderation/monitoring/privacy/ops controls; P2 = advanced analytics/automation/scale.
 
-**Headline numbers** (counting each distinct spec bullet as one requirement, ~220 total across sections 2–18): **~50 implemented, ~30 partial, ~132 missing, 3 real vulnerabilities found** (2 fixed in this pass, 1 still open — see §16). Full breakdown below.
+**Headline numbers** (counting each distinct spec bullet as one requirement, ~220 total across sections 2–18): originally **~50 implemented, ~30 partial, ~132 missing, 3 real vulnerabilities found**. Since then: 2 vulnerabilities fixed, plus 5-tier RBAC, Destiny's status gap, 18+ age gating (backend half), the age-investigation queue, and anonymized account deletion. 1 vulnerability (§16, feature flags not wired to anything) remains open by design — see below. Full breakdown below; rows updated since the initial pass are marked **FIXED**.
 
 ---
 
@@ -20,7 +20,7 @@ Priority follows the spec's own P0/P1/P2 definition: P0 = critical vulnerabiliti
 | Search/filter by status | P1 | MISSING | `listUsersQuerySchema` has no `status` param |
 | Profile + account activity history | P1 | PARTIAL | Returns profile + bare counts, no timeline |
 | Email verification status | P1 | MISSING | No field |
-| Age verification/eligibility | P0 | MISSING | No DOB/age field in schema at all — see §13 |
+| Age verification/eligibility | P0 | PARTIAL (improved) | `UserProfile.dateOfBirth` now exists and is enforced (18+) when provided — see §13. Mobile onboarding doesn't collect it yet, so it's not yet universally enforced at registration. |
 | Login history / suspicious login detection | P1 | MISSING | No session/login model; login is 100% client-side Supabase |
 | Active session mgmt / remote revocation | P1 | MISSING | Stateless JWT, no session table (accepted-by-design per SECURITY_AUDIT.md, but means this specific control can't exist without an architecture change) |
 | Report/violation history per user | P1 | PARTIAL | Bare `reportsAgainst` count only, no itemized list |
@@ -30,7 +30,7 @@ Priority follows the spec's own P0/P1/P2 definition: P0 = critical vulnerabiliti
 | Ban evasion / duplicate account detection | P1 | MISSING | No trace anywhere |
 | Internal investigation notes | P1 | PARTIAL | `ModerationAction.notes` only attaches at report resolution, no freeform per-user note |
 | User appeals / resolution | P1 | MISSING | No model, no endpoint |
-| Account deletion / data export | P0 | MISSING | Already flagged in SECURITY_AUDIT.md risk #1 — needs a product decision + a Supabase service-role key this repo doesn't have |
+| Account deletion / data export | P0 | **FIXED (deletion only)** | Per decision: anonymize, not hard-delete. `DELETE /profiles/me` now exists — scrubs profile PII, blocks future sign-in, no service-role key needed. Data *export* is still MISSING. |
 
 ## Section 3 — Thought and content moderation
 
@@ -92,7 +92,7 @@ Priority follows the spec's own P0/P1/P2 definition: P0 = critical vulnerabiliti
 | Requirement | Priority | Status | Evidence |
 |---|---|---|---|
 | Excludes own thoughts, muted/blocked authors, previously-seen thoughts | — | IMPLEMENTED | `destiny.service.ts` `getToday()` |
-| Excludes banned/suspended/ineligible accounts | P0 | MISSING | No join/filter on `User.status` in the query — a banned user's old public thought can still be served |
+| Excludes banned/suspended/ineligible accounts | P0 | **FIXED** | `destiny.service.ts` now filters `author: { status: 'active' }` |
 | Excludes removed/quarantined thoughts | P1 | PARTIAL | `deletedAt` covers "removed"; no quarantine concept exists |
 | Excludes thoughts "marked as not discoverable" | P1 | MISSING | No such flag distinct from `isPublic` |
 | Admin controls for Destiny eligibility/rate limits/safety rules | P1 | MISSING | Nothing reads a `FeatureFlag` or config anywhere in this service |
@@ -148,7 +148,7 @@ Mostly already covered by the existing `SECURITY_AUDIT.md` pass; carried forward
 
 | Requirement | Priority | Status |
 |---|---|---|
-| RBAC with configurable permissions / 5 suggested roles | **P0** | **PARTIAL (architecturally significant gap)** — only a single binary `role === 'admin'` check exists. Every admin has identical, full access to every admin endpoint; the suggested 5-tier model (Super Admin/Moderator/Support/Security/Read-only) doesn't exist. This is the root cause limiting several other sections' "specific permissions"/"least privilege" requirements. |
+| RBAC with configurable permissions / 5 suggested roles | **P0** | **FIXED** — built all 5 tiers (Super Admin/Moderator/Support/Security Admin/Read-only Admin), sourced from a new `app_metadata.adminRole` Supabase claim, each admin controller route now checking a named ability instead of one blanket check. Backward compatible (no claim set defaults to Super Admin). |
 | Mandatory MFA for admins | — | IMPLEMENTED (with a live opt-out) | `aal2` required unless `REQUIRE_ADMIN_MFA=false` env override |
 | Individual admin credentials | — | IMPLEMENTED | Per-user Supabase identity |
 | Secure admin session management | P1 | PARTIAL | Standard Supabase JWT session, nothing admin-specific |
@@ -156,8 +156,8 @@ Mostly already covered by the existing `SECURITY_AUDIT.md` pass; carried forward
 | Reauthentication before sensitive actions | P0 | MISSING | No step-up/reauth challenge before ban/delete/evidence-access actions |
 | Brute-force protection on admin login | — | PARTIAL | Supabase-side, not this repo's reach |
 | Restricted admin API endpoints | — | IMPLEMENTED | All 5 admin controllers gated |
-| Least-privilege access | P0 | MISSING | Follows directly from the single-role finding above |
-| Separate permissions for sensitive data / message evidence | P0 | PARTIAL | Message-evidence access now requires a reason + is audited (fixed this pass), but it's still gated by the same single `admin` role, not a distinct permission tier |
+| Least-privilege access | P0 | **FIXED** | 5-tier RBAC now enforces this per-route |
+| Separate permissions for sensitive data / message evidence | P0 | **FIXED** | Message evidence requires a reason + is audited, AND is now restricted to the Super Admin / Security Administrator tiers only |
 | Multi-admin approval for high-risk actions | P1 | MISSING | No dual-control workflow anywhere |
 | Protection against self-granted privileges | — | IMPLEMENTED | `role` is server-only-writable via Supabase `app_metadata` |
 
@@ -185,8 +185,8 @@ Mostly already covered by the existing `SECURITY_AUDIT.md` pass; carried forward
 | Requirement | Priority | Status |
 |---|---|---|
 | Age eligibility policy / DOB field, prevent underage registration, age assurance, restrict pending-check accounts, prevent adult-minor interaction | **P0** | **MISSING, entirely.** No birth-date/age/eligibility field exists anywhere in the schema. |
-| Report suspected underage account | P0 | PARTIAL | Generic report model could carry this, no dedicated reason code or queue |
-| Age investigation queue | P0 | MISSING | |
+| Report suspected underage account | P0 | **FIXED** | `underage_suspected` is now its own report target type, not folded into generic profile reports — API-ready; not yet exposed as a choice in the mobile report UI |
+| Age investigation queue | P0 | **FIXED** | `GET /admin/reports?targetType=underage_suspected`; admin portal's Reports page has an "age investigation queue only" filter |
 | Child-safety escalation procedure | P0 | MISSING | **Genuine product/legal decision** — see the question list below |
 
 ## Section 14 — GDPR and data privacy
@@ -228,21 +228,32 @@ Mostly already covered by the existing `SECURITY_AUDIT.md` pass; carried forward
 
 ---
 
-## Decisions needed before further implementation (yours, not engineering's)
+## Decisions — answered
 
-1. **Is the app positioned as 18+ only?** Drives §13's entire scope.
-2. **Age-assurance method/vendor**, if any beyond self-attestation — a paid service, which the spec itself says not to add without your approval.
-3. **CSAM/grooming detection vendor** (§3, §8) — real detection isn't safely or legally buildable in-house; needs a provider like Thorn or Google's CSAI Match, which is paid and needs a legal agreement.
-4. **Real child-safety escalation contact/process** (§4, §13) — not a placeholder; needs an actual name/email and an operational definition of "lawful evidence preservation" for this app.
-5. **Account deletion approach**: hard-delete vs. anonymize (§2, §14) — and this needs a Supabase service-role key not currently in this repo, which is a new secret requiring your explicit approval to add.
-6. **Admin RBAC tiers** (§11): do you want the 5 suggested roles, a smaller set, or to keep a single admin role for now? This gates how much of §2/§4/§10's "specific permissions"/"least privilege" language can mean anything.
-7. **Budget/appetite for real uptime monitoring** (§17): enable NestJS Observe (`npx @nestjs/observe link`, free tier exists per `AGENTS.md`) vs. a bare-bones in-house health endpoint only.
+1. **18+ only** → confirmed. §13's age-gating is now built (backend half).
+2. **CSAM/grooming detection vendor** → hold off for now. Basic keyword/pattern moderation (hate speech, spam, scams, self-harm language) can still be built without one — still outstanding, see §3/§8.
+3. **Account deletion approach** → anonymize, not hard-delete. Built — no service-role key was needed.
+4. **Admin RBAC tiers** → build the 5 suggested roles. Built.
 
-## What changed in this pass
+## Decisions still needed before further implementation
 
-- `api/src/notifications/notifications.service.ts` — stopped leaking real actor/sender ids into push notification `data` payloads (§7 fix).
-- `api/src/admin/admin-reports.service.ts`, `admin-reports.controller.ts`, `admin.schemas.ts` — reported message content is no longer returned by the general reports list; added a reason-required, audit-logged `getMessageEvidence()` path (§5, §12 fix).
-- `admin/src/app/reports/page.tsx`, `admin/src/lib/admin-api.ts` — reports UI updated to match (message content now requires entering an investigation reason to view).
-- Tests: `api/src/notifications/notifications.service.spec.ts` (new), `api/src/admin/admin-reports.service.spec.ts` (extended).
+1. **Age-assurance method/vendor**, if any beyond self-attestation — a paid service, which the spec itself says not to add without your approval. Current state is self-attestation only (a date-of-birth field), which the spec itself says is never sufficient alone.
+2. **Real child-safety escalation contact/process** (§4, §13) — not a placeholder; needs an actual name/email and an operational definition of "lawful evidence preservation" for this app.
+3. **Mobile UI touch-points for age gating** — the backend now enforces and can receive/queue this, but the mobile app doesn't yet collect date of birth at onboarding or expose "report as suspected underage" as a report reason. Want me to add those two small UI pieces, or hold off per the earlier no-mobile-UI-changes instruction?
+4. **Budget/appetite for real uptime monitoring** (§17): enable NestJS Observe (`npx @nestjs/observe link`, free tier exists per `AGENTS.md`) vs. a bare-bones in-house health endpoint only.
+5. **Feature-flag wiring** (§16): this is a sizable, cross-cutting change (12 separate gate points) — want it as the next priority, or should I move to the automated-moderation pipeline or GDPR data export first?
 
-Everything else in this file is audit findings only — not yet implemented. See the question list above before I continue into the larger missing sections (moderation pipeline, GDPR, age verification, security monitoring dashboard, RBAC tiers, emergency-flag wiring).
+## What changed, across both passes
+
+**Pass 1 (vulnerability fixes):**
+- `api/src/notifications/notifications.service.ts` — stopped leaking real actor/sender ids into push notification `data` payloads (§7).
+- `api/src/admin/admin-reports.service.ts`, `admin-reports.controller.ts`, `admin.schemas.ts` — reported message content no longer in the general reports list; reason-required, audit-logged `getMessageEvidence()` path added (§5, §12).
+- `admin/src/app/reports/page.tsx`, `admin/src/lib/admin-api.ts` — reports UI updated to match.
+
+**Pass 2 (decisions-cleared implementation), following your answers — 18+ only, hold off on CSAM vendor, anonymize on deletion, build the 5 RBAC tiers:**
+- `api/src/auth/current-user.ts`, `supabase-auth.provider.ts`, `api/src/admin/admin.policy.ts` + all 5 admin controllers — 5-tier RBAC (§11), backward compatible.
+- `api/src/destiny/destiny.service.ts` — excludes banned/suspended authors (§6).
+- `api/prisma/schema.prisma` (+ migration), `api/src/users/users.schemas.ts`, `users.service.ts`, `api/src/thoughts/thoughts.schemas.ts`, `thoughts.service.ts`, `api/src/admin/admin.schemas.ts`, `admin-reports.service.ts`, admin portal reports page — 18+ age gating + age-investigation queue (§2, §4, §13).
+- `api/src/users/users.service.ts`, `users.controller.ts` — `DELETE /profiles/me`, anonymize-on-deletion (§2, §14).
+
+**Still open, not yet touched:** automated content moderation (§3, §8 — entirely missing, no CSAM vendor per your call), feature flags not wired to real gates (§16 — still a live false sense of control), security monitoring dashboard (§10 — needs an auth-events source), GDPR beyond deletion (data export, retention, consent, breach register — §14), system health monitoring (§17), reauthentication-before-sensitive-actions and session timeout (§11), mobile onboarding DOB collection + "report as underage" UI option (needed to make §13 fully end-to-end).
