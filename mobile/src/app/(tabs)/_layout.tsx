@@ -12,8 +12,16 @@ import { colors, palette, spacing, typography } from '@/theme';
 function useUnreadMessageCount(userId: string | undefined) {
   return useSyncExternalStore(subscribeInbox, () => {
     if (!userId) return 0;
-    const badges = cachedInbox(userId)?.badges ?? {};
-    return Object.values(badges).reduce((total, count) => total + count, 0);
+    const inbox = cachedInbox(userId);
+    if (!inbox) return 0;
+    // Scoped to conversations that are actually in the Chats list — a stray
+    // notification for a conversation that's no longer listed (e.g. an old
+    // test connection) would otherwise inflate this total forever, with no
+    // row anywhere for the user to open and clear it.
+    return inbox.connections.reduce(
+      (total, c) => total + (c.conversationId ? (inbox.badges[c.conversationId] ?? 0) : 0),
+      0,
+    );
   });
 }
 
