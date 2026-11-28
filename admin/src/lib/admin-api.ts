@@ -31,7 +31,10 @@ export type AdminReport = {
   createdAt: string;
   thought: { id: string; text: string; authorId: string; deletedAt: string | null } | null;
   reply: { id: string; text: string; authorId: string; deletedAt: string | null } | null;
-  message: { id: string; text: string; senderId: string; deletedAt: string | null } | null;
+  // Private message content is deliberately NOT included here — see
+  // getMessageEvidence() below, which requires a stated reason and is
+  // audit-logged on every call.
+  message: { id: string; deletedAt: string | null } | null;
 };
 
 export function listReports(params: { status?: string; cursor?: string }) {
@@ -45,6 +48,13 @@ export type ModerationActionType = 'content_removed' | 'warning' | 'suspended' |
 
 export function resolveReport(reportId: string, action: ModerationActionType, notes?: string) {
   return api.post<void>(`/admin/reports/${reportId}/resolve`, { action, notes });
+}
+
+export function getMessageEvidence(reportId: string, reason: string) {
+  return api.post<{ id: string; text: string; senderId: string; deletedAt: string | null }>(
+    `/admin/reports/${reportId}/message-evidence`,
+    { reason },
+  );
 }
 
 export type AuditLogEntry = {

@@ -69,14 +69,33 @@ export class NotificationsService {
       const tokens = await this.prisma.deviceToken.findMany({ where: { userId }, select: { token: true } });
       if (tokens.length === 0) return;
       const content = await this.buildPushContent(userId, type, data);
+      const navigationData = this.pushNavigationData(type, (data ?? {}) as Record<string, unknown>);
       await fetch('https://exp.host/--/api/v2/push/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(tokens.map((t) => ({ to: t.token, data, ...content }))),
+        body: JSON.stringify(tokens.map((t) => ({ to: t.token, data: navigationData, ...content }))),
       });
     } catch {
       // Best-effort only.
     }
+  }
+
+  /**
+   * The push's `data` field is delivered to the device as-is — unlike the
+   * title/body, it's never anonymized, so it must never carry an actor's or
+   * sender's real id (that would deanonymize an "anonymous" reaction/reply,
+   * or let anyone extract a real user id from a push regardless of what the
+   * title shows). Only opaque content ids a future client could navigate on
+   * are included; the client doesn't currently read this field at all.
+   */
+  private pushNavigationData(type: NotificationType, data: Record<string, unknown>): Record<string, unknown> {
+    if ((type === 'reaction' || type === 'reply') && typeof data.thoughtId === 'string') {
+      return { type, thoughtId: data.thoughtId };
+    }
+    if (type === 'message' && typeof data.conversationId === 'string') {
+      return { type, conversationId: data.conversationId };
+    }
+    return { type };
   }
 
   /**

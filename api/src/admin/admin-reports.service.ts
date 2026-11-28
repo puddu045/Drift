@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { ListReportsQuery, ResolveReport } from './admin.schemas.js';
+import { ListReportsQuery, ResolveReport, ViewMessageEvidence } from './admin.schemas.js';
 
 /** Actions that both close out a report and warrant a status change on its target. */
 const STATUS_BY_ACTION: Partial<Record<ResolveReport['action'], 'suspended' | 'banned'>> = {
@@ -14,6 +14,14 @@ const STATUS_BY_ACTION: Partial<Record<ResolveReport['action'], 'suspended' | 'b
 export class AdminReportsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * Thought/reply text is already content the author chose to publish (even
+   * if anonymously) and was already visible to whoever reported it, so it's
+   * safe to list directly. Private message text is not — unlike a public
+   * thought, nobody but the two participants was ever meant to read it, so
+   * it's deliberately left out here; see getMessageEvidence() for the
+   * reason-gated, audited path to it.
+   */
   async list(query: ListReportsQuery) {
     const reports = await this.prisma.report.findMany({
       where: query.status ? { status: query.status } : undefined,
@@ -23,12 +31,40 @@ export class AdminReportsService {
       include: {
         thought: { select: { id: true, text: true, authorId: true, deletedAt: true } },
         reply: { select: { id: true, text: true, authorId: true, deletedAt: true } },
-        message: { select: { id: true, text: true, senderId: true, deletedAt: true } },
+        message: { select: { id: true, deletedAt: true } },
       },
     });
 
     const nextCursor = reports.length === query.limit ? reports[reports.length - 1].id : null;
     return { reports, nextCursor };
+  }
+
+  /**
+   * Reads a reported message's content — the one place in the admin portal
+   * that can see private message text. Requires a stated investigation
+   * reason and writes a tamper-evident audit entry on every access, per the
+   * "admins must not have unrestricted access to private conversations"
+   * requirement — viewing is itself the sensitive action, not just acting
+   * on what's found.
+   */
+  async getMessageEvidence(adminId: string, reportId: string, { reason }: ViewMessageEvidence) {
+    const report = await this.prisma.report.findUnique({
+      where: { id: reportId },
+      select: { id: true, message: { select: { id: true, text: true, senderId: true, deletedAt: true } } },
+    });
+    if (!report?.message) throw new NotFoundException('Report has no associated message');
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: adminId,
+        action: 'report.message_evidence_viewed',
+        targetType: 'message',
+        targetId: report.message.id,
+        metadata: { reportId, reason },
+      },
+    });
+
+    return report.message;
   }
 
   /** The user the report is actually about, regardless of which content type it targets. */

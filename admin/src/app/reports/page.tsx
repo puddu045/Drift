@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import { ApiError } from '@/lib/api';
-import { AdminReport, listReports, ModerationActionType, resolveReport } from '@/lib/admin-api';
+import { AdminReport, getMessageEvidence, listReports, ModerationActionType, resolveReport } from '@/lib/admin-api';
 
 const STATUS_TABS: { value: 'open' | 'resolved' | 'dismissed'; label: string }[] = [
   { value: 'open', label: 'Open' },
@@ -22,7 +22,7 @@ const ACTIONS: { value: ModerationActionType; label: string }[] = [
 function reportContent(report: AdminReport) {
   if (report.thought) return { label: 'Thought', text: report.thought.text, deleted: !!report.thought.deletedAt };
   if (report.reply) return { label: 'Reply', text: report.reply.text, deleted: !!report.reply.deletedAt };
-  if (report.message) return { label: 'Message', text: report.message.text, deleted: !!report.message.deletedAt };
+  if (report.message) return { label: 'Message', text: null, deleted: !!report.message.deletedAt };
   return { label: 'Profile', text: report.reportedUserId ?? '—', deleted: false };
 }
 
@@ -32,6 +32,8 @@ export default function ReportsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [evidenceReasons, setEvidenceReasons] = useState<Record<string, string>>({});
+  const [evidence, setEvidence] = useState<Record<string, { text: string } | 'loading' | 'error'>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -53,6 +55,18 @@ export default function ReportsPage() {
   const onResolve = async (reportId: string, action: ModerationActionType) => {
     await resolveReport(reportId, action, notes[reportId]?.trim() || undefined);
     setReports((prev) => prev.filter((r) => r.id !== reportId));
+  };
+
+  const onViewEvidence = async (reportId: string) => {
+    const reason = evidenceReasons[reportId]?.trim();
+    if (!reason || reason.length < 10) return;
+    setEvidence((prev) => ({ ...prev, [reportId]: 'loading' }));
+    try {
+      const message = await getMessageEvidence(reportId, reason);
+      setEvidence((prev) => ({ ...prev, [reportId]: { text: message.text } }));
+    } catch {
+      setEvidence((prev) => ({ ...prev, [reportId]: 'error' }));
+    }
   };
 
   return (
@@ -86,7 +100,33 @@ export default function ReportsPage() {
                 <p className="text-xs text-slate-500">
                   {content.label} {content.deleted && '(already removed)'} — reported for: {report.reason}
                 </p>
-                <p className="mt-1 text-sm">{content.text}</p>
+                {content.text !== null ? (
+                  <p className="mt-1 text-sm">{content.text}</p>
+                ) : (
+                  <div className="mt-1 text-sm">
+                    {evidence[report.id] && evidence[report.id] !== 'loading' && evidence[report.id] !== 'error' ? (
+                      <p>{(evidence[report.id] as { text: string }).text}</p>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          placeholder="Investigation reason (required, min 10 chars)"
+                          value={evidenceReasons[report.id] ?? ''}
+                          onChange={(e) => setEvidenceReasons((prev) => ({ ...prev, [report.id]: e.target.value }))}
+                          className="min-w-64 flex-1 rounded border border-slate-300 px-2 py-1 text-xs"
+                        />
+                        <button
+                          onClick={() => onViewEvidence(report.id)}
+                          disabled={(evidenceReasons[report.id]?.trim().length ?? 0) < 10}
+                          className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-50 disabled:opacity-50"
+                        >
+                          View message (logged)
+                        </button>
+                        {evidence[report.id] === 'loading' && <span className="text-slate-500">Loading…</span>}
+                        {evidence[report.id] === 'error' && <span className="text-red-600">Could not load.</span>}
+                      </div>
+                    )}
+                  </div>
+                )}
                 {status === 'open' && (
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <input

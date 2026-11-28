@@ -4,8 +4,13 @@ import { AuthorizationGuard, Can } from '@nestjs/authorization';
 
 import type { AuthenticatedUser } from '../auth/current-user.js';
 import { AdminPolicy } from './admin.policy.js';
-import type { ListReportsQuery, ResolveReport } from './admin.schemas.js';
-import { idParamSchema, listReportsQuerySchema, resolveReportSchema } from './admin.schemas.js';
+import type { ListReportsQuery, ResolveReport, ViewMessageEvidence } from './admin.schemas.js';
+import {
+  idParamSchema,
+  listReportsQuerySchema,
+  resolveReportSchema,
+  viewMessageEvidenceSchema,
+} from './admin.schemas.js';
 import { AdminReportsService } from './admin-reports.service.js';
 
 @Controller('admin/reports')
@@ -27,5 +32,15 @@ export class AdminReportsController {
     @Body({ schema: resolveReportSchema }) body: ResolveReport,
   ) {
     return this.reports.resolve(admin.id, reportId, body);
+  }
+
+  @Post(':reportId/message-evidence')
+  @HttpCode(200)
+  getMessageEvidence(
+    @CurrentUser() admin: AuthenticatedUser,
+    @Param('reportId', { schema: idParamSchema }) reportId: string,
+    @Body({ schema: viewMessageEvidenceSchema }) body: ViewMessageEvidence,
+  ) {
+    return this.reports.getMessageEvidence(admin.id, reportId, body);
   }
 }

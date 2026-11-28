@@ -41,6 +41,11 @@ export const listAuditLogQuerySchema = z.object({
 });
 export type ListAuditLogQuery = z.infer<typeof listAuditLogQuerySchema>;
 
+export const viewMessageEvidenceSchema = z.object({
+  reason: z.string().trim().min(10).max(500),
+});
+export type ViewMessageEvidence = z.infer<typeof viewMessageEvidenceSchema>;
+
 export const featureFlagKeyParamSchema = z.string().trim().min(1).max(100);
 
 export const setFeatureFlagSchema = z.object({

@@ -124,4 +124,41 @@ describe('AdminReportsService', () => {
       });
     });
   });
+
+  describe('getMessageEvidence', () => {
+    it('404s for a report with no message', async () => {
+      prisma.report.findUnique.mockResolvedValue({ id: 'r1', message: null });
+      await expect(
+        service.getMessageEvidence('admin-1', 'r1', { reason: 'checking harassment claim' }),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.auditLog.create).not.toHaveBeenCalled();
+    });
+
+    it('404s for a missing report', async () => {
+      prisma.report.findUnique.mockResolvedValue(null);
+      await expect(
+        service.getMessageEvidence('admin-1', 'missing', { reason: 'checking harassment claim' }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('returns the message and writes an audit entry with the reason', async () => {
+      prisma.report.findUnique.mockResolvedValue({
+        id: 'r1',
+        message: { id: 'm1', text: 'hey there', senderId: 'sender-1', deletedAt: null },
+      });
+
+      const result = await service.getMessageEvidence('admin-1', 'r1', { reason: 'checking harassment claim' });
+
+      expect(result).toEqual({ id: 'm1', text: 'hey there', senderId: 'sender-1', deletedAt: null });
+      expect(prisma.auditLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          actorId: 'admin-1',
+          action: 'report.message_evidence_viewed',
+          targetType: 'message',
+          targetId: 'm1',
+          metadata: { reportId: 'r1', reason: 'checking harassment claim' },
+        }),
+      });
+    });
+  });
 });
