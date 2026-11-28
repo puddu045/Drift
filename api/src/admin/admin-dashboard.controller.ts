@@ -6,11 +6,11 @@ import { AdminDashboardService } from './admin-dashboard.service.js';
 
 @Controller('admin/dashboard')
 @UseGuards(AuthorizationGuard)
-@Can(AdminPolicy, 'manage')
 export class AdminDashboardController {
   constructor(private readonly dashboard: AdminDashboardService) {}
 
   @Get()
+  @Can(AdminPolicy, 'viewDashboard')
   stats() {
     return this.dashboard.stats();
   }

@@ -8,7 +8,9 @@ import {
 } from '@nestjs/authentication';
 
 import { UsersService } from '../users/users.service.js';
-import { AuthenticatedUser } from './current-user.js';
+import { AdminRole, AuthenticatedUser } from './current-user.js';
+
+const ADMIN_ROLES: readonly AdminRole[] = ['super_admin', 'moderator', 'support', 'security_admin', 'readonly_admin'];
 
 function buildOptions(config: ConfigService): JwtBearerProviderOptions {
   const supabaseUrl = config.getOrThrow<string>('SUPABASE_URL');
@@ -42,12 +44,21 @@ export class SupabaseAuthProvider extends JwtBearerProvider<AuthenticatedUser> {
 
   async validate(claims: JwtClaims): Promise<AuthenticatedUser | null> {
     if (!claims.sub) return null;
-    const appMetadata = claims.app_metadata as { role?: string } | undefined;
+    const appMetadata = claims.app_metadata as { role?: string; adminRole?: string } | undefined;
     const user = await this.users.ensureUser(claims.sub);
     if (user.status !== 'active') return null;
+    const isAdmin = appMetadata?.role === 'admin';
     return {
       id: user.id,
-      role: appMetadata?.role === 'admin' ? 'admin' : 'user',
+      role: isAdmin ? 'admin' : 'user',
+      // No adminRole claim set (every admin account configured before these
+      // tiers existed) defaults to the highest tier, not the lowest — an
+      // unrecognized value is never silently granted a different tier.
+      adminRole: isAdmin
+        ? ADMIN_ROLES.includes(appMetadata?.adminRole as AdminRole)
+          ? (appMetadata!.adminRole as AdminRole)
+          : 'super_admin'
+        : null,
       aal: typeof claims.aal === 'string' ? claims.aal : null,
     };
   }

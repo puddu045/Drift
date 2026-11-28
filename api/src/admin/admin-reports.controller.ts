@@ -15,17 +15,18 @@ import { AdminReportsService } from './admin-reports.service.js';
 
 @Controller('admin/reports')
 @UseGuards(AuthorizationGuard)
-@Can(AdminPolicy, 'manage')
 export class AdminReportsController {
   constructor(private readonly reports: AdminReportsService) {}
 
   @Get()
+  @Can(AdminPolicy, 'viewReports')
   list(@Query({ schema: listReportsQuerySchema }) query: ListReportsQuery) {
     return this.reports.list(query);
   }
 
   @Post(':reportId/resolve')
   @HttpCode(200)
+  @Can(AdminPolicy, 'resolveReports')
   resolve(
     @CurrentUser() admin: AuthenticatedUser,
     @Param('reportId', { schema: idParamSchema }) reportId: string,
@@ -36,6 +37,7 @@ export class AdminReportsController {
 
   @Post(':reportId/message-evidence')
   @HttpCode(200)
+  @Can(AdminPolicy, 'viewMessageEvidence')
   getMessageEvidence(
     @CurrentUser() admin: AuthenticatedUser,
     @Param('reportId', { schema: idParamSchema }) reportId: string,

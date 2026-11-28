@@ -10,16 +10,17 @@ import { AdminFeatureFlagsService } from './admin-feature-flags.service.js';
 
 @Controller('admin/feature-flags')
 @UseGuards(AuthorizationGuard)
-@Can(AdminPolicy, 'manage')
 export class AdminFeatureFlagsController {
   constructor(private readonly flags: AdminFeatureFlagsService) {}
 
   @Get()
+  @Can(AdminPolicy, 'viewFeatureFlags')
   list() {
     return this.flags.list();
   }
 
   @Put(':key')
+  @Can(AdminPolicy, 'manageFeatureFlags')
   set(
     @CurrentUser() admin: AuthenticatedUser,
     @Param('key', { schema: featureFlagKeyParamSchema }) key: string,
@@ -30,6 +31,7 @@ export class AdminFeatureFlagsController {
 
   @Delete(':key')
   @HttpCode(204)
+  @Can(AdminPolicy, 'manageFeatureFlags')
   async delete(
     @CurrentUser() admin: AuthenticatedUser,
     @Param('key', { schema: featureFlagKeyParamSchema }) key: string,

@@ -8,11 +8,11 @@ import { AdminAuditLogService } from './admin-audit-log.service.js';
 
 @Controller('admin/audit-log')
 @UseGuards(AuthorizationGuard)
-@Can(AdminPolicy, 'manage')
 export class AdminAuditLogController {
   constructor(private readonly auditLog: AdminAuditLogService) {}
 
   @Get()
+  @Can(AdminPolicy, 'viewAuditLog')
   list(@Query({ schema: listAuditLogQuerySchema }) query: ListAuditLogQuery) {
     return this.auditLog.list(query);
   }

@@ -10,21 +10,23 @@ import { AdminUsersService } from './admin-users.service.js';
 
 @Controller('admin/users')
 @UseGuards(AuthorizationGuard)
-@Can(AdminPolicy, 'manage')
 export class AdminUsersController {
   constructor(private readonly users: AdminUsersService) {}
 
   @Get()
+  @Can(AdminPolicy, 'viewUsers')
   list(@Query({ schema: listUsersQuerySchema }) query: ListUsersQuery) {
     return this.users.list(query);
   }
 
   @Get(':userId')
+  @Can(AdminPolicy, 'viewUsers')
   get(@Param('userId', { schema: idParamSchema }) userId: string) {
     return this.users.get(userId);
   }
 
   @Patch(':userId/status')
+  @Can(AdminPolicy, 'manageUserStatus')
   setStatus(
     @CurrentUser() admin: AuthenticatedUser,
     @Param('userId', { schema: idParamSchema }) userId: string,
