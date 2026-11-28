@@ -60,6 +60,7 @@ function RootNavigator() {
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="notifications" />
       <Stack.Screen name="profile" />
+      <Stack.Screen name="blocked-users" />
       <Stack.Screen name="profiles/[userId]" />
       <Stack.Screen name="thoughts/[thoughtId]" />
     </Stack>
