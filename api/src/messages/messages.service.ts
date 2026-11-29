@@ -9,6 +9,8 @@ import { REALTIME_EVENTS } from '../realtime/realtime-events.js';
 import { dailyTranslateLimit, TranslationService } from '../translation/translation.service.js';
 import { MessagesQuery } from './messages.schemas.js';
 
+type ReplyToRow = { id: string; senderId: string; text: string; deletedAt: Date | null } | null;
+
 @Injectable()
 export class MessagesService {
   constructor(
@@ -19,6 +21,20 @@ export class MessagesService {
     private readonly featureFlags: FeatureFlagsService,
     private readonly realtime: RealtimeGateway,
   ) {}
+
+  // No placeholder text invented here — null just means "quote unavailable",
+  // and the client decides how to render that (e.g. "Original message
+  // deleted"), consistent with how every other client-facing string in
+  // this service stays out of business logic.
+  private mapReplyTo(replyTo: ReplyToRow) {
+    if (!replyTo) return null;
+    return { id: replyTo.id, senderId: replyTo.senderId, text: replyTo.deletedAt ? null : replyTo.text };
+  }
+
+  private withReplyPreview<T extends { replyTo: ReplyToRow }>(message: T) {
+    const { replyTo, ...rest } = message;
+    return { ...rest, replyTo: this.mapReplyTo(replyTo) };
+  }
 
   private async requireActiveParticipant(userId: string, conversationId: string) {
     const participant = await this.prisma.conversationParticipant.findUnique({
@@ -39,7 +55,12 @@ export class MessagesService {
         conversation: {
           include: {
             participants: { where: { userId: { not: userId } }, select: { userId: true } },
-            messages: { where: { deletedAt: null }, orderBy: { createdAt: 'desc' }, take: 1 },
+            messages: {
+              where: { deletedAt: null },
+              orderBy: { createdAt: 'desc' },
+              take: 1,
+              include: { replyTo: { select: { id: true, senderId: true, text: true, deletedAt: true } } },
+            },
           },
         },
       },
@@ -47,18 +68,20 @@ export class MessagesService {
     return participations.map((p) => ({
       conversationId: p.conversationId,
       otherUserId: p.conversation.participants[0]?.userId ?? null,
-      lastMessage: p.conversation.messages[0] ?? null,
+      lastMessage: p.conversation.messages[0] ? this.withReplyPreview(p.conversation.messages[0]) : null,
     }));
   }
 
   async listMessages(userId: string, conversationId: string, query: MessagesQuery) {
     await this.requireActiveParticipant(userId, conversationId);
-    const messages = await this.prisma.message.findMany({
+    const rows = await this.prisma.message.findMany({
       where: { conversationId, deletedAt: null },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: query.limit,
+      include: { replyTo: { select: { id: true, senderId: true, text: true, deletedAt: true } } },
       ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
     });
+    const messages = rows.map((m) => this.withReplyPreview(m));
     const nextCursor = messages.length === query.limit ? messages[messages.length - 1].id : null;
     return { messages, nextCursor };
   }
@@ -85,7 +108,7 @@ export class MessagesService {
     }
   }
 
-  async sendMessage(userId: string, conversationId: string, text: string, clientId?: string) {
+  async sendMessage(userId: string, conversationId: string, text: string, clientId?: string, replyToId?: string) {
     await this.featureFlags.assertNotDisabled('messaging_disabled', 'Messaging is temporarily disabled.');
     await this.featureFlags.assertNoDisallowedLink(text);
     await this.requireActiveParticipant(userId, conversationId);
@@ -97,12 +120,29 @@ export class MessagesService {
       throw new ForbiddenException("You can't message this person right now.");
     }
 
+    let replyTo: ReplyToRow = null;
+    if (replyToId) {
+      const target = await this.prisma.message.findUnique({
+        where: { id: replyToId },
+        select: { id: true, conversationId: true, senderId: true, text: true, deletedAt: true },
+      });
+      // Same conversation only — Zod can confirm replyToId is *a* message
+      // id, but not that it belongs here, which would otherwise let a
+      // participant quote (and so read back the text of) a message from a
+      // conversation they aren't part of.
+      if (!target || target.conversationId !== conversationId || target.deletedAt) {
+        throw new NotFoundException('Message to reply to was not found');
+      }
+      replyTo = target;
+    }
+
     // Only ever set from a real signal that the recipient's device actually
     // has a live connection — never optimistically (see schema comment).
     const delivered = other ? this.realtime.isUserConnected(other.userId) : false;
     const message = await this.prisma.message.create({
-      data: { conversationId, senderId: userId, text, deliveredAt: delivered ? new Date() : null },
+      data: { conversationId, senderId: userId, text, deliveredAt: delivered ? new Date() : null, replyToId: replyToId ?? null },
     });
+    const replyToPreview = this.mapReplyTo(replyTo);
 
     const messageCreatedPayload = {
       id: message.id,
@@ -114,6 +154,7 @@ export class MessagesService {
       // this broadcast to the optimistic entry it already rendered,
       // regardless of whether the REST response or this event arrives first.
       clientId,
+      replyTo: replyToPreview,
     };
     this.realtime.emitToConversation(conversationId, REALTIME_EVENTS.messageCreated, messageCreatedPayload);
     // Also to each participant's own user room — the conversation room
@@ -135,7 +176,7 @@ export class MessagesService {
     if (other) {
       await this.notifications.create(other.userId, 'message', { conversationId, messageId: message.id });
     }
-    return message;
+    return { ...message, replyTo: replyToPreview };
   }
 
   /** On-demand only — never called automatically, just from a "Translate" tap. */

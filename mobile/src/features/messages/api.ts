@@ -1,5 +1,7 @@
 import { api } from '@/lib/api';
 
+export type ReplyToPreview = { id: string; senderId: string; text: string | null };
+
 export type Message = {
   id: string;
   conversationId: string;
@@ -8,6 +10,7 @@ export type Message = {
   createdAt: string;
   deliveredAt: string | null;
   readAt: string | null;
+  replyTo: ReplyToPreview | null;
 };
 
 export type ConversationSummary = {
@@ -27,8 +30,8 @@ export function listMessages(conversationId: string, cursor?: string) {
   );
 }
 
-export function sendMessage(conversationId: string, text: string, clientId?: string) {
-  return api.post<Message>(`/conversations/${conversationId}/messages`, { text, clientId });
+export function sendMessage(conversationId: string, text: string, clientId?: string, replyToId?: string) {
+  return api.post<Message>(`/conversations/${conversationId}/messages`, { text, clientId, replyToId });
 }
 
 /** Clears this conversation's unread-messages badge. */

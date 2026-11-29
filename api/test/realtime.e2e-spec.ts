@@ -281,6 +281,46 @@ describe('Realtime gateway (e2e)', () => {
     await expect(recipientEvent).resolves.toMatchObject({ clientId: 'local-123' });
   });
 
+  it('includes a replyTo preview in the REST response and the broadcast, and rejects a reply to another conversation', async () => {
+    const { sender, recipient, conversationId } = await createConnectedPair(app);
+    const senderClient = await connectClient(url, sender);
+    clients.push(senderClient);
+    await senderClient.emitWithAck('conversation.join', { conversationId });
+
+    const { body: original } = await request(app.getHttpServer())
+      .post(`/conversations/${conversationId}/messages`)
+      .set('Authorization', `Bearer ${recipient}`)
+      .send({ text: 'original message' })
+      .expect(201);
+
+    const replyEvent = waitForEvent<{ replyTo?: { id: string; text: string | null } | null }>(
+      senderClient,
+      'message.created',
+    );
+    const { body: reply } = await request(app.getHttpServer())
+      .post(`/conversations/${conversationId}/messages`)
+      .set('Authorization', `Bearer ${sender}`)
+      .send({ text: 'a reply', replyToId: original.id })
+      .expect(201);
+    expect(reply.replyTo).toMatchObject({ id: original.id, senderId: original.senderId, text: 'original message' });
+    await expect(replyEvent).resolves.toMatchObject({ replyTo: { id: original.id, text: 'original message' } });
+
+    // A message id from an unrelated conversation must be refused, not
+    // silently quoted — otherwise a participant could read back content
+    // from a conversation they aren't in.
+    const other = await createConnectedPair(app);
+    const { body: unrelatedMessage } = await request(app.getHttpServer())
+      .post(`/conversations/${other.conversationId}/messages`)
+      .set('Authorization', `Bearer ${other.sender}`)
+      .send({ text: 'lives in a different conversation' })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(`/conversations/${conversationId}/messages`)
+      .set('Authorization', `Bearer ${sender}`)
+      .send({ text: 'cross-conversation reply attempt', replyToId: unrelatedMessage.id })
+      .expect(404);
+  });
+
   it('marks the message delivered live when the recipient has an open socket, and emits message.delivered', async () => {
     const { sender, recipient, conversationId } = await createConnectedPair(app);
     const senderClient = await connectClient(url, sender);

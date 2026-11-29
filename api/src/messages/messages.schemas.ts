@@ -7,6 +7,9 @@ export const sendMessageSchema = z.object({
   // it for) so the sender's own other listeners can match their
   // just-sent message exactly, rather than guessing by sender+text.
   clientId: z.string().trim().max(100).optional(),
+  // Swipe-to-reply — must reference a message in the same conversation,
+  // checked in MessagesService (Zod can only confirm the shape, not that).
+  replyToId: z.uuid().optional(),
 });
 export type SendMessage = z.infer<typeof sendMessageSchema>;
 

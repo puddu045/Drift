@@ -19,6 +19,10 @@ export type MessageCreatedEvent = {
   // Echoed back for the sender only (whoever set it on the request) — see
   // messages.service.ts#sendMessage.
   clientId?: string;
+  // Swipe-to-reply — null if this message doesn't reply to anything, or
+  // {..., text: null} if it does but that original message was since
+  // deleted (the client decides how to render that case).
+  replyTo?: { id: string; senderId: string; text: string | null } | null;
 };
 
 export type MessageDeliveredEvent = {

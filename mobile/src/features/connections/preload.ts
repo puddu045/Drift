@@ -198,6 +198,7 @@ export function useInboxRealtimeSync(userId: string | undefined): void {
           createdAt: event.createdAt,
           deliveredAt: null,
           readAt: null,
+          replyTo: event.replyTo ?? null,
         });
         patchInbox(userId, inbox => {
           const otherUserId =
@@ -219,6 +220,7 @@ export function useInboxRealtimeSync(userId: string | undefined): void {
                   createdAt: event.createdAt,
                   deliveredAt: null,
                   readAt: null,
+                  replyTo: event.replyTo ?? null,
                 },
               },
             },

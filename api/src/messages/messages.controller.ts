@@ -36,7 +36,7 @@ export class MessagesController {
     @Param('id', { schema: idParamSchema }) id: string,
     @Body({ schema: sendMessageSchema }) body: SendMessage,
   ) {
-    return this.messages.sendMessage(user.id, id, body.text, body.clientId);
+    return this.messages.sendMessage(user.id, id, body.text, body.clientId, body.replyToId);
   }
 
   // Tighter than the app-wide default — each call hits the paid Google

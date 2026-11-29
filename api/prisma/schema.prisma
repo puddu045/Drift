@@ -321,10 +321,18 @@ model Message {
   // participant sent — backs the "Read" receipt shown to the sender.
   readAt         DateTime?
   deletedAt      DateTime?
+  // The message this one is replying to (swipe-to-reply) — optional,
+  // same conversation only (enforced in MessagesService, not here, since
+  // Prisma can't express a same-conversation check). SetNull rather than
+  // Cascade so replying to a message doesn't risk this row's own deletion
+  // later cascading onto messages that quote it.
+  replyToId      String?   @db.Uuid
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   sender       User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
   reports      Report[]     @relation("ReportedMessage")
+  replyTo      Message?     @relation("MessageReplyTo", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies      Message[]    @relation("MessageReplyTo")
 
   @@index([conversationId, createdAt])
   @@map("messages")

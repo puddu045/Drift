@@ -10,6 +10,9 @@ import {
 } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
+import ReanimatedSwipeable, {
+  type SwipeableMethods,
+} from "react-native-gesture-handler/ReanimatedSwipeable";
 
 import { Avatar } from "@/components/Avatar";
 import { LanguagePickerModal } from "@/components/LanguagePickerModal";
@@ -51,6 +54,7 @@ import { setActiveConversation, clearActiveConversation } from "./activeConversa
 import {
   markConversationRead,
   Message,
+  ReplyToPreview,
   sendMessage,
   translateMessage,
 } from "./api";
@@ -138,6 +142,7 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
   const [reporting, setReporting] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [peerTyping, setPeerTyping] = useState(false);
+  const [replyTarget, setReplyTarget] = useState<ChatMessage | null>(null);
 
   const refresh = useCallback(
     (force = false) => {
@@ -229,6 +234,7 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
                 createdAt: event.createdAt,
                 deliveredAt: null,
                 readAt: null,
+                replyTo: event.replyTo ?? null,
                 clientId: event.clientId,
                 status,
               };
@@ -345,7 +351,7 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
   };
   useEffect(() => () => clearTimeout(typingStopTimerRef.current), []);
 
-  const sendWithClientId = (body: string, clientId: string) => {
+  const sendWithClientId = (body: string, clientId: string, replyTo?: ReplyToPreview) => {
     setMessages((prev) => [
       ...prev,
       {
@@ -356,11 +362,12 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
         createdAt: new Date().toISOString(),
         deliveredAt: null,
         readAt: null,
+        replyTo: replyTo ?? null,
         clientId,
         status: "sending",
       },
     ]);
-    sendMessage(conversationId, body, clientId)
+    sendMessage(conversationId, body, clientId, replyTo?.id)
       .then((real) => {
         setMessages((prev) => {
           const idx = prev.findIndex((m) => m.clientId === clientId);
@@ -389,16 +396,27 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
   const onSend = async () => {
     const body = text.trim();
     if (!body || !userId) return;
+    const replyTo: ReplyToPreview | undefined = replyTarget
+      ? { id: replyTarget.id, senderId: replyTarget.senderId, text: replyTarget.text }
+      : undefined;
     setText("");
+    setReplyTarget(null);
     clearTimeout(typingStopTimerRef.current);
     emitTyping(conversationId, false);
     lastTypingEmitRef.current = 0;
     setSending(true);
     try {
-      sendWithClientId(body, generateClientId());
+      sendWithClientId(body, generateClientId(), replyTo);
     } finally {
       setSending(false);
     }
+  };
+
+  // Swipe-to-reply — a message still "sending" has only a local clientId,
+  // not a real server id yet, so it can't be referenced as a replyToId.
+  const onReply = (message: ChatMessage) => {
+    if (message.status === "sending") return;
+    setReplyTarget(message);
   };
 
   const onRetry = (message: ChatMessage) => {
@@ -408,7 +426,7 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
         m.clientId === message.clientId ? { ...m, status: "sending" } : m,
       ),
     );
-    sendMessage(conversationId, message.text, message.clientId)
+    sendMessage(conversationId, message.text, message.clientId, message.replyTo?.id)
       .then((real) => {
         setMessages((prev) =>
           prev.map((m) =>
@@ -605,10 +623,28 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
             isMine={item.senderId === session?.user.id}
             showStatus={(item.clientId ?? item.id) === statusKey}
             conversationId={conversationId}
+            viewerId={userId}
+            peerName={peer?.displayName ?? t("connections.someone")}
             onRetry={onRetry}
+            onReply={onReply}
           />
         )}
       />
+
+      {replyTarget && (
+        <View style={styles.replyBar}>
+          <View style={styles.replyBarAccent} />
+          <View style={{ flex: 1 }}>
+            <Text numberOfLines={1} style={styles.replyBarName}>
+              {replyTarget.senderId === userId ? "You" : (peer?.displayName ?? t("connections.someone"))}
+            </Text>
+            <Text numberOfLines={1} style={styles.replyBarText}>{replyTarget.text}</Text>
+          </View>
+          <Pressable onPress={() => setReplyTarget(null)} accessibilityLabel="Cancel reply">
+            <MaterialIcons name="close" size={20} color={colors.textSecondary} />
+          </Pressable>
+        </View>
+      )}
 
       <View style={styles.inputRow}>
         <TextInput
@@ -628,27 +664,80 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
   );
 }
 
+function ReplyQuote({ replyTo, isMineBubble, viewerId, peerName }: {
+  replyTo: Message["replyTo"];
+  isMineBubble: boolean;
+  viewerId: string | undefined;
+  peerName: string;
+}) {
+  if (!replyTo) return null;
+  const who = replyTo.senderId === viewerId ? "You" : peerName;
+  return (
+    <View style={[styles.replyQuote, isMineBubble ? styles.replyQuoteMine : styles.replyQuoteTheirs]}>
+      <Text numberOfLines={1} style={[styles.replyQuoteName, isMineBubble && styles.replyQuoteNameMine]}>
+        {who}
+      </Text>
+      <Text numberOfLines={1} style={[styles.replyQuoteText, isMineBubble && styles.replyQuoteTextMine]}>
+        {replyTo.text ?? "Original message deleted"}
+      </Text>
+    </View>
+  );
+}
+
 function MessageBubble({
   message,
   isMine,
   showStatus,
   conversationId,
+  viewerId,
+  peerName,
   onRetry,
+  onReply,
 }: {
   message: ChatMessage;
   isMine: boolean;
   showStatus: boolean;
   conversationId: string;
+  viewerId: string | undefined;
+  peerName: string;
   onRetry: (message: ChatMessage) => void;
+  onReply: (message: ChatMessage) => void;
 }) {
   const translation = useTranslatable(() =>
     translateMessage(conversationId, message.id),
   );
+  const [revealed, setRevealed] = useState(false);
+  const swipeableRef = useRef<SwipeableMethods>(null);
+
+  // WhatsApp's own swipe-to-reply is swipe-right only (regardless of
+  // which side the bubble is on) — matched here rather than also wiring a
+  // left-swipe action with no agreed meaning of its own.
+  const swipeToReply = (children: React.ReactNode) => (
+    <ReanimatedSwipeable
+      ref={swipeableRef}
+      enabled={message.status !== "sending"}
+      friction={2}
+      leftThreshold={36}
+      overshootLeft={false}
+      renderLeftActions={() => (
+        <View style={styles.replyActionTarget}>
+          <MaterialIcons name="reply" size={20} color={colors.textSecondary} />
+        </View>
+      )}
+      onSwipeableWillOpen={() => {
+        onReply(message);
+        swipeableRef.current?.close();
+      }}
+    >
+      {children}
+    </ReanimatedSwipeable>
+  );
 
   if (isMine) {
-    return (
+    return swipeToReply(
       <View style={styles.mineWrap}>
         <View style={[styles.bubble, styles.bubbleMine]}>
+          <ReplyQuote replyTo={message.replyTo} isMineBubble viewerId={viewerId} peerName={peerName} />
           <Text style={[styles.bubbleText, styles.myText]}>{message.text}</Text>
         </View>
         {message.status === "failed" ? (
@@ -661,36 +750,42 @@ function MessageBubble({
         ) : showStatus ? (
           <Text style={styles.statusLabel}>{STATUS_LABEL[message.status]}</Text>
         ) : null}
-      </View>
+      </View>,
     );
   }
 
-  return (
+  return swipeToReply(
     <View style={styles.theirsWrap}>
       <View style={styles.theirsRow}>
-        <View style={[styles.bubble, styles.bubbleTheirs]}>
+        <Pressable
+          style={[styles.bubble, styles.bubbleTheirs]}
+          onPress={() => setRevealed((v) => !v)}
+        >
+          <ReplyQuote replyTo={message.replyTo} isMineBubble={false} viewerId={viewerId} peerName={peerName} />
           <Text style={styles.bubbleText}>
             {translation.text ?? message.text}
           </Text>
-        </View>
-        <Pressable
-          style={styles.translateIconButton}
-          onPress={translation.toggle}
-          disabled={translation.loading}
-          accessibilityLabel={
-            translation.loading
-              ? "Translating…"
-              : translation.showingTranslation
-                ? "Show original"
-                : "Translate"
-          }
-        >
-          {translation.loading ? (
-            <ActivityIndicator size="small" color={colors.textSecondary} />
-          ) : (
-            <MaterialIcons name="translate" size={16} color="#234A74" />
-          )}
         </Pressable>
+        {revealed && (
+          <Pressable
+            style={styles.translateIconButton}
+            onPress={translation.toggle}
+            disabled={translation.loading}
+            accessibilityLabel={
+              translation.loading
+                ? "Translating…"
+                : translation.showingTranslation
+                  ? "Show original"
+                  : "Translate"
+            }
+          >
+            {translation.loading ? (
+              <ActivityIndicator size="small" color={colors.textSecondary} />
+            ) : (
+              <MaterialIcons name="translate" size={16} color="#234A74" />
+            )}
+          </Pressable>
+        )}
       </View>
       {translation.error && (
         <Text style={styles.translateError}>{translation.error}</Text>
@@ -703,7 +798,7 @@ function MessageBubble({
           onSelect={translation.onLanguageChosen}
         />
       )}
-    </View>
+    </View>,
   );
 }
 
@@ -873,6 +968,71 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily,
     fontSize: 10,
     color: colors.danger,
+  },
+  replyActionTarget: {
+    width: 56,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  replyQuote: {
+    borderRadius: 10,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    marginBottom: 6,
+    borderLeftWidth: 3,
+  },
+  replyQuoteMine: {
+    backgroundColor: "rgba(255, 255, 255, 0.14)",
+    borderLeftColor: "rgba(255, 255, 255, 0.5)",
+  },
+  replyQuoteTheirs: {
+    backgroundColor: "rgba(21, 33, 59, 0.06)",
+    borderLeftColor: "#234A74",
+  },
+  replyQuoteName: {
+    fontFamily: typography.fontFamily,
+    fontSize: 11,
+    fontWeight: typography.weight.semibold,
+    color: "#234A74",
+  },
+  replyQuoteNameMine: {
+    color: "rgba(255, 255, 255, 0.85)",
+  },
+  replyQuoteText: {
+    fontFamily: typography.fontFamily,
+    fontSize: 12,
+    color: colors.textSecondary,
+  },
+  replyQuoteTextMine: {
+    color: "rgba(255, 255, 255, 0.75)",
+  },
+  replyBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: "#FFFCFA",
+  },
+  replyBarAccent: {
+    width: 3,
+    alignSelf: "stretch",
+    borderRadius: 2,
+    backgroundColor: "#234A74",
+  },
+  replyBarName: {
+    fontFamily: typography.fontFamily,
+    fontSize: 12,
+    fontWeight: typography.weight.semibold,
+    color: "#234A74",
+  },
+  replyBarText: {
+    fontFamily: typography.fontFamily,
+    fontSize: 12,
+    color: colors.textSecondary,
   },
   inputRow: {
     flexDirection: "row",

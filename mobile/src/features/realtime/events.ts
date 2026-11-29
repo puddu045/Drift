@@ -24,6 +24,7 @@ export type MessageCreatedEvent = {
   text: string;
   createdAt: string;
   clientId?: string;
+  replyTo?: { id: string; senderId: string; text: string | null } | null;
 };
 
 export type MessageDeliveredEvent = { conversationId: string; messageId: string; deliveredAt: string };
