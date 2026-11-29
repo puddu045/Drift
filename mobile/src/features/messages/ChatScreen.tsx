@@ -472,27 +472,23 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
 
   const listRef = useRef<FlatList<ChatMessage>>(null);
 
-  // onContentSizeChange (below, on the FlatList itself) only fires when
-  // the list's measured height actually changes — it misses a refocus
-  // where refresh() swaps in a same-length array (e.g. returning to an
-  // already-visited, already-fully-laid-out chat), which can otherwise
-  // leave the scroll position wherever it happened to land instead of at
-  // the newest message. This covers that case deterministically.
-  useEffect(() => {
-    if (messages.length === 0) return;
-    const timer = setTimeout(() => listRef.current?.scrollToEnd({ animated: false }), 0);
-    return () => clearTimeout(timer);
-  }, [messages.length]);
-
-  // Only the most recent message I sent shows its status — once it's
-  // superseded by a newer one, repeating "Read"/"Delivered" under every
-  // older bubble is just noise (a failed send still always shows, since
-  // that one needs its own retry tap).
-  const lastMineKey = useMemo(() => {
-    for (let i = messages.length - 1; i >= 0; i--) {
-      if (messages[i].senderId === userId) return messages[i].clientId ?? messages[i].id;
+  // Only one bubble shows a status line — once it's superseded by a newer
+  // one, repeating "Read"/"Delivered" under every older bubble is just
+  // noise (a failed send is the exception, always shown, since each one
+  // needs its own retry tap). It's normally the last message I sent, but
+  // if that one hasn't been read yet, keep showing "Read" on whichever
+  // earlier message last earned it instead of visibly regressing to
+  // "Sent"/"Delivered" the instant a new message goes out — it only moves
+  // on once the new message is itself read.
+  const statusKey = useMemo(() => {
+    const mine = messages.filter((m) => m.senderId === userId);
+    if (mine.length === 0) return undefined;
+    const last = mine[mine.length - 1];
+    if (last.status === "read" || last.status === "failed") return last.clientId ?? last.id;
+    for (let i = mine.length - 2; i >= 0; i--) {
+      if (mine[i].status === "read") return mine[i].clientId ?? mine[i].id;
     }
-    return undefined;
+    return last.clientId ?? last.id;
   }, [messages, userId]);
 
   return (
@@ -595,12 +591,19 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
         data={messages}
         keyExtractor={(item) => item.clientId ?? item.id}
         contentContainerStyle={styles.listContent}
-        onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
+        onContentSizeChange={(_width, height) =>
+          // Scrolls to the exact height this callback just reported,
+          // rather than scrollToEnd()'s own (separately timed) content
+          // measurement — the two could disagree by exactly one message's
+          // height if a second render/layout pass is still in flight,
+          // which is what left the newest bubble partly hidden.
+          listRef.current?.scrollToOffset({ offset: height, animated: true })
+        }
         renderItem={({ item }) => (
           <MessageBubble
             message={item}
             isMine={item.senderId === session?.user.id}
-            isLastMine={(item.clientId ?? item.id) === lastMineKey}
+            showStatus={(item.clientId ?? item.id) === statusKey}
             conversationId={conversationId}
             onRetry={onRetry}
           />
@@ -628,13 +631,13 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
 function MessageBubble({
   message,
   isMine,
-  isLastMine,
+  showStatus,
   conversationId,
   onRetry,
 }: {
   message: ChatMessage;
   isMine: boolean;
-  isLastMine: boolean;
+  showStatus: boolean;
   conversationId: string;
   onRetry: (message: ChatMessage) => void;
 }) {
@@ -655,7 +658,7 @@ function MessageBubble({
           >
             <Text style={styles.statusFailed}>Failed · tap to retry</Text>
           </Pressable>
-        ) : isLastMine ? (
+        ) : showStatus ? (
           <Text style={styles.statusLabel}>{STATUS_LABEL[message.status]}</Text>
         ) : null}
       </View>
