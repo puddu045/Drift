@@ -33,7 +33,6 @@ async function main() {
     create: {
       userId: author.id,
       displayName: 'Sample Author',
-      username: 'sample_author',
     },
   });
 

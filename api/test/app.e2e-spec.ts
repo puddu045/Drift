@@ -56,6 +56,100 @@ async function createTestApp(): Promise<INestApplication<App>> {
   return app;
 }
 
+describe('Name-only profiles (e2e)', () => {
+  let app: INestApplication<App>;
+  beforeAll(async () => { app = await createTestApp(); });
+  afterAll(async () => { await app.close(); });
+
+  it('creates two authenticated accounts with the same Unicode name and allows one to change it', async () => {
+    const ids = [randomUUID(), randomUUID()];
+    const [first, second] = ids.map(id => 'Bearer ' + signTestToken(id));
+    const profile = (token: string, displayName: string) => request(app.getHttpServer())
+      .patch('/profiles/me?identity=name').set('Authorization', token).send({ displayName }).expect(200);
+    const [alice, bob] = await Promise.all([profile(first, '山田 花 🪷'), profile(second, '山田 花 🪷')]);
+    expect(alice.body).toMatchObject({ userId: ids[0], displayName: '山田 花 🪷' });
+    expect(bob.body).toMatchObject({ userId: ids[1], displayName: '山田 花 🪷' });
+    expect(alice.body).not.toHaveProperty('username');
+    const search = await request(app.getHttpServer()).get('/admin/users').query({ search: '山田 花 🪷' })
+      .set('Authorization', 'Bearer ' + signTestToken(randomUUID(), { role: 'admin' })).expect(200);
+    expect(search.body.users.map((user: { id: string }) => user.id)).toEqual(expect.arrayContaining(ids));
+    const rename = await profile(first, 'ليلى نور');
+    expect(rename.body).toMatchObject({ userId: ids[0], displayName: 'ليلى نور' });
+    const other = await request(app.getHttpServer()).get('/profiles/' + ids[1] + '?identity=name')
+      .set('Authorization', first).expect(200);
+    expect(other.body).toMatchObject({ userId: ids[1], displayName: '山田 花 🪷' });
+    expect(other.body).not.toHaveProperty('username');
+    await request(app.getHttpServer()).get('/profiles/me?identity=name').expect(401);
+    const own = await request(app.getHttpServer()).get('/profiles/me?identity=name').set('Authorization', first).expect(200);
+    expect(own.body).toMatchObject({ userId: ids[0], displayName: 'ليلى نور' });
+    const stats = await request(app.getHttpServer()).get('/profiles/me/stats').set('Authorization', first).expect(200);
+    expect(stats.body).toEqual({ thoughts: 0, replies: 0, connections: 0 });
+    const post = await request(app.getHttpServer()).post('/thoughts').set('Authorization', first)
+      .send({ text: 'An anonymous thought after changing my name.', mood: 'curious' }).expect(201);
+    const thought = await request(app.getHttpServer()).get('/thoughts/' + post.body.id)
+      .set('Authorization', second).expect(200);
+    expect(thought.body.author).toBeNull();
+    expect(thought.body).not.toHaveProperty('authorId');
+  });
+
+  it('accepts the old mobile request without persisting its handle', async () => {
+    const token = 'Bearer ' + signTestToken(randomUUID());
+    const legacy = await request(app.getHttpServer()).patch('/profiles/me').set('Authorization', token)
+      .send({ displayName: 'Legacy mobile', username: 'old_mobile_handle' }).expect(200);
+    expect(legacy.body.username).toBe('');
+    const own = await request(app.getHttpServer()).get('/profiles/me?identity=name').set('Authorization', token).expect(200);
+    expect(own.body.displayName).toBe('Legacy mobile');
+    expect(own.body).not.toHaveProperty('username');
+  });
+});
+
+describe('Required profile setup (e2e)', () => {
+  let app: INestApplication<App>;
+  beforeAll(async () => { app = await createTestApp(); });
+  afterAll(async () => { await app.close(); });
+
+  it('requires all setup fields and rejects underage users before writing a profile', async () => {
+    const auth = 'Bearer ' + signTestToken(randomUUID());
+    const path = '/profiles/me/setup';
+    const input = {
+      displayName: 'New person', dateOfBirth: '2000-06-30', appLanguage: 'en', preferredLanguage: 'te',
+    };
+    await request(app.getHttpServer()).post(path).send(input).expect(401);
+    await request(app.getHttpServer()).post(path).set('Authorization', auth)
+      .send({ ...input, preferredLanguage: undefined }).expect(400);
+    await request(app.getHttpServer()).post(path).set('Authorization', auth)
+      .send({ ...input, appLanguage: 'ar' }).expect(400);
+    await request(app.getHttpServer()).post(path).set('Authorization', auth)
+      .send({ ...input, dateOfBirth: new Date().toISOString().slice(0, 10) }).expect(400);
+    await request(app.getHttpServer()).get('/profiles/me?identity=name').set('Authorization', auth).expect(404);
+  });
+
+  it('sets up once without a username and persists independent language preferences', async () => {
+    const id = randomUUID();
+    const auth = 'Bearer ' + signTestToken(id);
+    const path = '/profiles/me/setup';
+    const input = { displayName: 'New person', dateOfBirth: '2000-06-30', appLanguage: 'en', preferredLanguage: 'te' };
+    const send = () => request(app.getHttpServer()).post(path).set('Authorization', auth).send(input).expect(200);
+    const responses = await Promise.all([send(), send()]);
+    for (const { body } of responses) {
+      expect(body).toMatchObject({ ...input, dateOfBirth: '2000-06-30T00:00:00.000Z', userId: id });
+      expect(body).not.toHaveProperty('username');
+    }
+    await request(app.getHttpServer()).post(path).set('Authorization', auth)
+      .send({ ...input, displayName: 'A replaced name', appLanguage: 'ja' }).expect(200);
+    const update = (patch: object) => request(app.getHttpServer()).patch('/profiles/me/preferences')
+      .set('Authorization', auth).send(patch).expect(200);
+    const own = () => request(app.getHttpServer()).get('/profiles/me?identity=name').set('Authorization', auth).expect(200);
+    await update({ preferredLanguage: 'ar' });
+    expect((await own()).body).toMatchObject({ displayName: input.displayName, appLanguage: 'en', preferredLanguage: 'ar' });
+    await update({ appLanguage: 'es' });
+    expect((await own()).body).toMatchObject({ appLanguage: 'es', preferredLanguage: 'ar' });
+    const publicProfile = await request(app.getHttpServer()).get('/profiles/' + id + '?identity=name')
+      .set('Authorization', 'Bearer ' + signTestToken(randomUUID())).expect(200);
+    expect(publicProfile.body).not.toHaveProperty('dateOfBirth');
+  });
+});
+
 describe('Thoughts (e2e)', () => {
   let app: INestApplication<App>;
 
@@ -227,9 +321,9 @@ describe('Destiny (e2e)', () => {
   it('shares a daily prompt, deduplicates simultaneous answers and reveals identities only after mutual consent', async () => {
     const ids = [randomUUID(), randomUUID(), randomUUID()];
     const [alice, bob, outsider] = ids.map(id => signTestToken(id));
-    for (const [i, token] of [alice, bob].entries()) {
+    for (const token of [alice, bob]) {
       await request(app.getHttpServer()).patch('/profiles/me').set('Authorization', `Bearer ${token}`)
-        .send({ displayName: i ? 'Destiny Bob' : 'Destiny Alice', username: 'destiny' + ids[i].slice(0, 8) }).expect(200);
+        .send({ displayName: 'Same Destiny Name' }).expect(200);
     }
     const getDaily = (token: string) => request(app.getHttpServer()).get('/destiny/today').set('Authorization', `Bearer ${token}`).expect(200);
     const current = await getDaily(alice);
@@ -271,7 +365,7 @@ describe('Destiny (e2e)', () => {
       create: { day: yesterday, questionId: question.questionId, text: question.text },
     });
     await Promise.all(ids.map(id => prisma.user.create({ data: {
-      id, profile: { create: { displayName: 'Test user', username: id } },
+      id, profile: { create: { displayName: 'Test user' } },
     } })));
     await prisma.block.create({ data: { blockerId: blocked, blockedId: viewer } });
     await prisma.connection.create({ data: { userAId: connected, userBId: viewer } });
@@ -390,7 +484,7 @@ describe('Admin (e2e)', () => {
     await request(app.getHttpServer())
       .patch('/profiles/me')
       .set('Authorization', `Bearer ${targetToken}`)
-      .send({ displayName: 'Admin Target', username: `admintarget${targetId.slice(0, 8)}` })
+      .send({ displayName: 'Admin Target' })
       .expect(200);
 
     const { body } = await request(app.getHttpServer())

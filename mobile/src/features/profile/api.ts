@@ -1,5 +1,5 @@
-import { setPreferredLanguage } from '@/i18n/localeStore';
-import { setCached } from '@/lib/prefetchCache';
+import { setAppLanguage } from '@/i18n/localeStore';
+import { getCached, setCached } from '@/lib/prefetchCache';
 import { api } from '@/lib/api';
 import { MoodId } from '@/theme';
 
@@ -8,7 +8,6 @@ export type RelationshipIntent = 'friendship' | 'romance' | 'open' | 'just_shari
 export type Profile = {
   userId: string;
   displayName: string;
-  username: string;
   photoUrl: string | null;
   bio: string | null;
   country: string | null;
@@ -17,11 +16,11 @@ export type Profile = {
   updatedAt: string;
   showIdentityOnContent: boolean;
   preferredLanguage: string | null;
+  appLanguage: string | null;
 };
 
 export type UpsertProfileInput = {
   displayName: string;
-  username: string;
   bio?: string;
   country?: string;
   relationshipIntent?: RelationshipIntent;
@@ -31,21 +30,36 @@ export type UpsertProfileInput = {
 };
 
 export function getOwnProfile() {
-  return api.get<Profile>('/profiles/me').then(profile => {
+  return api.get<Profile>('/profiles/me?identity=name').then(profile => {
     setCached('profile:' + profile.userId, profile);
-    setPreferredLanguage(profile.preferredLanguage);
+    return profile;
+  });
+}
+
+export function completeOwnProfile(input: {
+  displayName: string;
+  dateOfBirth: string;
+  appLanguage: string;
+  preferredLanguage: string;
+}) {
+  return api.post<Profile>('/profiles/me/setup', input).then(profile => {
+    setCached('profile:' + profile.userId, profile);
     return profile;
   });
 }
 
 export function upsertOwnProfile(input: UpsertProfileInput) {
-  return api.patch<Profile>('/profiles/me', input);
+  return api.patch<Profile>('/profiles/me?identity=name', input).then(profile => {
+    const key = 'profile:' + profile.userId;
+    const cached = getCached<Profile>(key);
+    if (cached) setCached(key, { ...cached, ...profile });
+    return profile;
+  });
 }
 
 export type PublicProfile = {
   userId: string;
   displayName: string;
-  username: string;
   photoUrl: string | null;
   bio: string | null;
   relationshipIntent: RelationshipIntent;
@@ -54,7 +68,13 @@ export type PublicProfile = {
 };
 
 export function getPublicProfile(userId: string) {
-  return api.get<PublicProfile>(`/profiles/${userId}`);
+  return api.get<PublicProfile>(`/profiles/${userId}?identity=name`);
+}
+
+export type ProfileStats = { thoughts: number; replies: number; connections: number };
+
+export function getProfileStats() {
+  return api.get<ProfileStats>('/profiles/me/stats');
 }
 
 export type AuthoredThought = { id: string; text: string; mood: MoodId; createdAt: string };
@@ -73,13 +93,13 @@ export type UpdatePreferencesInput = {
   /** A language code (e.g. "en", "pt") to translate thoughts, replies and
    * bios into, or null to turn translation off. */
   preferredLanguage?: string | null;
+  appLanguage?: string;
 };
 
 export function updatePreferences(input: UpdatePreferencesInput) {
-  if (input.preferredLanguage !== undefined) {
-    setPreferredLanguage(input.preferredLanguage);
-  }
-  return api.patch<void>('/profiles/me/preferences', input);
+  return api.patch<void>('/profiles/me/preferences', input).then(() => {
+    if (input.appLanguage !== undefined) setAppLanguage(input.appLanguage);
+  });
 }
 
 export type Interest = { id: string; name: string };

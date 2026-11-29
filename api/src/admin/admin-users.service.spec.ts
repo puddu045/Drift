@@ -44,7 +44,7 @@ describe('AdminUsersService', () => {
   });
 
   describe('list', () => {
-    it('searches by username or display name, case-insensitively', async () => {
+    it('searches by name, case-insensitively', async () => {
       prisma.user.findMany.mockResolvedValue([]);
 
       await service.list({ search: 'alice', limit: 20 });
@@ -53,10 +53,7 @@ describe('AdminUsersService', () => {
         expect.objectContaining({
           where: {
             profile: {
-              OR: [
-                { username: { contains: 'alice', mode: 'insensitive' } },
-                { displayName: { contains: 'alice', mode: 'insensitive' } },
-              ],
+              displayName: { contains: 'alice', mode: 'insensitive' },
             },
           },
         }),

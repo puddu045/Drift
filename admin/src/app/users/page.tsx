@@ -65,7 +65,7 @@ export default function UsersPage() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by username or display name"
+            placeholder="Search by name"
             className="w-80 rounded border border-slate-300 px-3 py-2"
           />
           <button type="submit" className="rounded bg-slate-900 px-4 py-2 text-white">
@@ -81,7 +81,6 @@ export default function UsersPage() {
             <thead>
               <tr className="border-b border-slate-200 text-slate-500">
                 <th className="py-2">Name</th>
-                <th className="py-2">Username</th>
                 <th className="py-2">Status</th>
                 <th className="py-2">Joined</th>
                 <th className="py-2">Actions</th>
@@ -91,7 +90,6 @@ export default function UsersPage() {
               {users.map((u) => (
                 <tr key={u.id} className="border-b border-slate-100">
                   <td className="py-2">{u.profile?.displayName ?? '—'}</td>
-                  <td className="py-2">{u.profile ? `@${u.profile.username}` : '—'}</td>
                   <td className="py-2 capitalize">{u.status}</td>
                   <td className="py-2">{new Date(u.createdAt).toLocaleDateString()}</td>
                   <td className="flex gap-2 py-2">

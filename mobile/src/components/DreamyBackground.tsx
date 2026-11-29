@@ -4,7 +4,7 @@ import { Image, ImageSourcePropType, LayoutChangeEvent, StyleSheet, View } from 
 
 import { colors } from '@/theme';
 
-export type BackgroundVariant = 'evening' | 'haze' | 'overlook' | 'twilight' | 'day' | 'sunset' | 'pastel' | 'night' | 'none';
+export type BackgroundVariant = 'profile' | 'evening' | 'haze' | 'overlook' | 'twilight' | 'day' | 'sunset' | 'pastel' | 'night' | 'none';
 
 type VariantConfig = {
   source: ImageSourcePropType;
@@ -18,6 +18,7 @@ type VariantConfig = {
 };
 
 const VARIANTS: Partial<Record<BackgroundVariant, VariantConfig>> = {
+  profile: { source: require('../../assets/profile-sunset.jpg'), width: 940, height: 1672 },
   evening: { source: require('../../assets/unwritten-twilight.jpg'), width: 941, height: 1672, overlayColor: 'rgba(255,247,244,0.67)' },
   haze: { source: require('../../assets/unwritten-meadow.jpg'), width: 1774, height: 887, overlayColor: 'rgba(255,250,247,0.86)' },
   overlook: { source: require('../../assets/unwritten-overlook.jpg'), width: 941, height: 1672, overlayColor: 'rgba(24,28,62,0.16)' },

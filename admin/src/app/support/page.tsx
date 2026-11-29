@@ -74,7 +74,7 @@ export default function SupportPage() {
 
   const adminLabel = (adminId: string) => {
     const admin = admins.find((a) => a.id === adminId);
-    return admin?.displayName ?? admin?.email ?? adminId;
+    return admin?.displayName ?? admin?.email ?? 'Administrator';
   };
 
   const onAssign = async (reportId: string, adminId: string | null) => {
@@ -152,7 +152,7 @@ export default function SupportPage() {
                     <option value="">Unassigned</option>
                     {admins.map((a) => (
                       <option key={a.id} value={a.id}>
-                        {a.displayName ?? a.email ?? a.id}
+                        {a.displayName ?? a.email ?? 'Administrator'}
                       </option>
                     ))}
                   </select>

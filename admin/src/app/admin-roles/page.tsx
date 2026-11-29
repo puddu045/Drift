@@ -145,7 +145,7 @@ export default function AdminRolesPage() {
               className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
             >
               <div>
-                <p className="font-medium text-slate-900">{admin.email ?? admin.displayName ?? admin.id}</p>
+                <p className="font-medium text-slate-900">{admin.email ?? admin.displayName ?? 'Administrator'}</p>
                 <p className="text-sm text-slate-500">{admin.displayName ?? admin.email}</p>
               </div>
               <div className="flex items-center gap-3">
@@ -252,7 +252,7 @@ export default function AdminRolesPage() {
             {candidates.map((c) => (
               <div key={c.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-3">
                 <div>
-                  <p className="text-sm font-medium text-slate-900">{c.email ?? c.id}</p>
+                  <p className="text-sm font-medium text-slate-900">{c.email ?? c.displayName ?? 'Account'}</p>
                   {c.displayName && <p className="text-xs text-slate-500">{c.displayName}</p>}
                 </div>
                 <button

@@ -12,10 +12,7 @@ export class AdminUsersService {
       where: query.search
         ? {
             profile: {
-              OR: [
-                { username: { contains: query.search, mode: 'insensitive' } },
-                { displayName: { contains: query.search, mode: 'insensitive' } },
-              ],
+              displayName: { contains: query.search, mode: 'insensitive' },
             },
           }
         : undefined,
@@ -26,7 +23,7 @@ export class AdminUsersService {
         id: true,
         status: true,
         createdAt: true,
-        profile: { select: { displayName: true, username: true } },
+        profile: { select: { displayName: true } },
       },
     });
 

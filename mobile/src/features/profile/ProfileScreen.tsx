@@ -1,3 +1,5 @@
+import { Ionicons, MaterialIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { getCached, setCached } from '@/lib/prefetchCache';
 import type { Profile } from './api';
 import { useEffect, useState } from 'react';
@@ -12,12 +14,13 @@ import { EditFieldModal } from '@/components/EditFieldModal';
 import { InterestsEditModal } from '@/components/InterestsEditModal';
 import { LanguagePickerModal } from '@/components/LanguagePickerModal';
 import { ScreenContainer } from '@/components/ScreenContainer';
-import { TextField } from '@/components/TextField';
 import { useSession } from '@/features/auth/SessionProvider';
 import { listMuted, unmuteUser } from '@/features/mutes/api';
 import {
   getMyInterestIds,
   getOwnProfile,
+  getProfileStats,
+  ProfileStats,
   getPublicProfile,
   getTranslationUsage,
   Interest,
@@ -28,49 +31,21 @@ import {
   upsertOwnProfile,
 } from '@/features/profile/api';
 import { languageLabel } from '@/features/profile/languages';
+import { resolveUiLocale } from '@/i18n/supportedLocales';
 import { useTranslation } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { ApiError } from '@/lib/api';
-import { colors, radius, spacing, typography } from '@/theme';
+import { colors, spacing, typography } from '@/theme';
 
-type FieldKey = 'displayName' | 'username' | 'bio' | null;
+type FieldKey = 'displayName' | 'bio' | null;
 
 function describeError(err: unknown, fallback: string) {
   return err instanceof ApiError ? err.message : fallback;
 }
 
-const MINIMUM_AGE_YEARS = 18;
-
-/** Builds an ISO "YYYY-MM-DD" from the three setup fields, or null if any
- * part is missing/out of range — mirrors the backend's own check (see
- * api/src/users/users.service.ts) so a clearly-too-young date is caught
- * before a round trip, though the backend is what actually enforces it. */
-function parseDateOfBirth(day: string, month: string, year: string): string | null {
-  const d = Number(day);
-  const m = Number(month);
-  const y = Number(year);
-  if (!d || !m || !y || d < 1 || d > 31 || m < 1 || m > 12 || y < 1900 || y > new Date().getFullYear()) return null;
-  const iso = `${y.toString().padStart(4, '0')}-${m.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
-  const parsed = new Date(iso);
-  // Catches e.g. day=31 for a 30-day month, which Date would otherwise roll
-  // into the next month instead of rejecting.
-  if (parsed.getUTCFullYear() !== y || parsed.getUTCMonth() + 1 !== m || parsed.getUTCDate() !== d) return null;
-  return iso;
-}
-
-function isAtLeastAge(dateOfBirth: string, minAge: number): boolean {
-  const dob = new Date(dateOfBirth);
-  const now = new Date();
-  let age = now.getUTCFullYear() - dob.getUTCFullYear();
-  const hadBirthdayThisYear =
-    now.getUTCMonth() > dob.getUTCMonth() || (now.getUTCMonth() === dob.getUTCMonth() && now.getUTCDate() >= dob.getUTCDate());
-  if (!hadBirthdayThisYear) age -= 1;
-  return age >= minAge;
-}
-
 export function ProfileScreen() {
   const router = useRouter();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { session } = useSession();
   const cached = session && getCached<Profile>('profile:' + session.user.id);
   const FIELD_CONFIG: Record<
@@ -83,23 +58,17 @@ export function ProfileScreen() {
       hint?: string;
     }
   > = {
-    displayName: { label: t('profile.displayName'), maxLength: 60 },
-    username: {
-      label: t('profile.username'),
-      maxLength: 24,
-      autoCapitalize: 'none',
-      hint: t('profile.usernameFieldHint'),
-    },
+    displayName: { label: t('profile.name'), maxLength: 60 },
     bio: { label: t('profile.bio'), maxLength: 280, multiline: true },
   };
-  const [hasProfile, setHasProfile] = useState(!!cached);
   const [displayName, setDisplayName] = useState(cached?.displayName ?? '');
-  const [username, setUsername] = useState(cached?.username ?? '');
   const [bio, setBio] = useState(cached?.bio ?? '');
+  const [stats, setStats] = useState<ProfileStats>();
   const [photoUrl, setPhotoUrl] = useState<string | null>(cached?.photoUrl ?? null);
   const [showIdentity, setShowIdentity] = useState(cached?.showIdentityOnContent ?? false);
   const [preferredLanguage, setPreferredLanguage] = useState<string | null>(cached?.preferredLanguage ?? null);
-  const [editingLanguage, setEditingLanguage] = useState(false);
+  const [appLanguage, setAppLanguage] = useState(() => resolveUiLocale(cached?.appLanguage));
+  const [editingLanguage, setEditingLanguage] = useState<'app' | 'translation' | null>(null);
   const [loading, setLoading] = useState(!cached);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -113,40 +82,19 @@ export function ProfileScreen() {
     () => (usageKey ? getCached<TranslationUsage>(usageKey) ?? null : null),
   );
 
-  // First-time setup fields — a profile can't be created without these three.
-  const [setupName, setSetupName] = useState('');
-  const [setupUsername, setSetupUsername] = useState('');
-  const [setupLanguage, setSetupLanguage] = useState<string | null>(null);
-  const [editingSetupLanguage, setEditingSetupLanguage] = useState(false);
-  const [settingUp, setSettingUp] = useState(false);
-  const [setupDobDay, setSetupDobDay] = useState('');
-  const [setupDobMonth, setSetupDobMonth] = useState('');
-  const [setupDobYear, setSetupDobYear] = useState('');
-  const setupDateOfBirth = parseDateOfBirth(setupDobDay, setupDobMonth, setupDobYear);
-  const setupDobError = setupDobDay || setupDobMonth || setupDobYear
-    ? !setupDateOfBirth
-      ? t('profile.dateOfBirthInvalid')
-      : !isAtLeastAge(setupDateOfBirth, MINIMUM_AGE_YEARS)
-        ? t('profile.dateOfBirthTooYoung')
-        : null
-    : null;
-
   useEffect(() => {
     getOwnProfile()
       .then((profile) => {
-        setHasProfile(true);
         setDisplayName(profile.displayName);
-        setUsername(profile.username);
         setBio(profile.bio ?? '');
         setPhotoUrl(profile.photoUrl);
         setShowIdentity(profile.showIdentityOnContent);
         setPreferredLanguage(profile.preferredLanguage);
+        setAppLanguage(resolveUiLocale(profile.appLanguage === undefined ? profile.preferredLanguage : profile.appLanguage));
       })
-      .catch(() => {
-        // No profile yet — expected for a brand-new account, handled by the
-        // setup card below rather than treated as an error.
-      })
+      .catch(err => setError(describeError(err, 'Could not load your profile.')))
       .finally(() => setLoading(false));
+    getProfileStats().then(setStats).catch(() => {});
     listInterests().then(setAllInterests).catch(() => {});
     getMyInterestIds().then(setMyInterestIds).catch(() => {});
     getTranslationUsage()
@@ -176,53 +124,27 @@ export function ProfileScreen() {
     await unmuteUser(userId);
   };
 
-  const onCreateProfile = async () => {
-    if (!setupName.trim() || !setupUsername.trim() || !setupLanguage || !setupDateOfBirth || setupDobError) return;
-    setSettingUp(true);
+  const save = async (next: { displayName: string; bio: string }) => {
     setError(null);
     try {
       const profile = await upsertOwnProfile({
-        displayName: setupName.trim(),
-        username: setupUsername.trim().toLowerCase(),
-        dateOfBirth: setupDateOfBirth,
-      });
-      await updatePreferences({ preferredLanguage: setupLanguage });
-      setHasProfile(true);
-      setDisplayName(profile.displayName);
-      setUsername(profile.username);
-      setBio(profile.bio ?? '');
-      setPhotoUrl(profile.photoUrl);
-      setPreferredLanguage(setupLanguage);
-    } catch (err) {
-      setError(describeError(err, 'Could not create your profile.'));
-    } finally {
-      setSettingUp(false);
-    }
-  };
-
-  const save = async (next: { displayName: string; username: string; bio: string }) => {
-    setError(null);
-    try {
-      await upsertOwnProfile({
         displayName: next.displayName,
-        username: next.username.toLowerCase(),
-        bio: next.bio || undefined,
+        bio: next.bio,
         photoUrl: photoUrl ?? undefined,
       });
+      setDisplayName(profile.displayName);
+      setBio(profile.bio ?? '');
     } catch (err) {
       setError(describeError(err, 'Could not save your profile.'));
     }
   };
 
   const onSaveField = async (value: string) => {
+    if (editing === 'displayName' && !value.trim()) return;
     const next = {
       displayName: editing === 'displayName' ? value : displayName,
-      username: editing === 'username' ? value : username,
       bio: editing === 'bio' ? value : bio,
     };
-    setDisplayName(next.displayName);
-    setUsername(next.username.toLowerCase());
-    setBio(next.bio);
     setEditing(null);
     await save(next);
   };
@@ -233,9 +155,20 @@ export function ProfileScreen() {
   };
 
   const onSelectLanguage = async (code: string) => {
-    setPreferredLanguage(code);
-    setEditingLanguage(false);
-    await updatePreferences({ preferredLanguage: code });
+    const kind = editingLanguage;
+    setEditingLanguage(null);
+    setError(null);
+    try {
+      if (kind === 'app') {
+        await updatePreferences({ appLanguage: code });
+        setAppLanguage(resolveUiLocale(code));
+      } else {
+        await updatePreferences({ preferredLanguage: code });
+        setPreferredLanguage(code);
+      }
+    } catch (err) {
+      setError(describeError(err, 'Could not save your language preference.'));
+    }
   };
 
   const onSaveInterests = async (ids: string[]) => {
@@ -291,7 +224,7 @@ export function ProfileScreen() {
 
     setPhotoUrl(newPhotoUrl);
     try {
-      await upsertOwnProfile({ displayName, username, bio: bio || undefined, photoUrl: newPhotoUrl });
+      await upsertOwnProfile({ displayName, bio: bio || undefined, photoUrl: newPhotoUrl });
     } catch (err) {
       setError(describeError(err, 'Photo uploaded, but could not save it to your profile.'));
     } finally {
@@ -299,157 +232,76 @@ export function ProfileScreen() {
     }
   };
 
-  if (loading) return <ScreenContainer background="haze"><View style={styles.content}><Text style={styles.title}>{t('profile.title')}</Text><Text>{t('profile.loading')}</Text></View></ScreenContainer>;
+  if (loading) return <ScreenContainer background="profile"><View style={styles.content}><Text style={styles.title}>{t('profile.title')}</Text><Text>{t('profile.loading')}</Text></View></ScreenContainer>;
 
-  if (!hasProfile) {
-    return (
-      <ScreenContainer background="haze">
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-          <Text style={styles.title}>{t('profile.setupTitle')}</Text>
-          <Text style={styles.subtitle}>{t('profile.setupSubtitle')}</Text>
-          <TextField label={t('profile.displayName')} value={setupName} onChangeText={setSetupName} maxLength={60} />
-          <TextField
-            label={t('profile.username')}
-            value={setupUsername}
-            onChangeText={setSetupUsername}
-            autoCapitalize="none"
-            maxLength={24}
-          />
-          <Text style={styles.hint}>{t('profile.usernameHint')}</Text>
-
-          <View style={styles.dobRow}>
-            <TextField
-              label={t('profile.dateOfBirth')}
-              value={setupDobDay}
-              onChangeText={setSetupDobDay}
-              placeholder={t('profile.dateOfBirthDay')}
-              keyboardType="number-pad"
-              maxLength={2}
-              style={styles.dobDay}
-            />
-            <TextField
-              label=""
-              value={setupDobMonth}
-              onChangeText={setSetupDobMonth}
-              placeholder={t('profile.dateOfBirthMonth')}
-              keyboardType="number-pad"
-              maxLength={2}
-              style={styles.dobMonth}
-            />
-            <TextField
-              label=""
-              value={setupDobYear}
-              onChangeText={setSetupDobYear}
-              placeholder={t('profile.dateOfBirthYear')}
-              keyboardType="number-pad"
-              maxLength={4}
-              style={styles.dobYear}
-            />
-          </View>
-          {setupDobError ? <Text style={styles.error}>{setupDobError}</Text> : <Text style={styles.hint}>{t('profile.dateOfBirthHint')}</Text>}
-
-          <FieldRow
-            label={t('profile.defaultLanguage')}
-            value={setupLanguage ? languageLabel(setupLanguage) : t('profile.chooseOne')}
-            onEdit={() => setEditingSetupLanguage(true)}
-            editLabel={t('profile.edit')}
-          />
-          <Text style={styles.hint}>{t('profile.languageHint')}</Text>
-
-          {error && <Text style={styles.error}>{error}</Text>}
-          <Button
-            label={t('profile.createProfile')}
-            onPress={onCreateProfile}
-            disabled={
-              settingUp || !setupName.trim() || !setupUsername.trim() || !setupLanguage || !setupDateOfBirth || !!setupDobError
-            }
-          />
-        </ScrollView>
-
-        {editingSetupLanguage && (
-          <LanguagePickerModal
-            selected={setupLanguage}
-            onCancel={() => setEditingSetupLanguage(false)}
-            onSelect={(code) => {
-              setSetupLanguage(code);
-              setEditingSetupLanguage(false);
-            }}
-          />
-        )}
-      </ScreenContainer>
-    );
-  }
+  const interests = allInterests.filter(item => myInterestIds.includes(item.id)).map(item => item.name).join(', ');
+  const counters = [
+    { icon: 'pencil-outline', label: t('profile.thoughts'), value: stats?.thoughts },
+    { icon: 'chatbubble-outline', label: t('thought.repliesTitle'), value: stats?.replies },
+    { icon: 'heart-outline', label: t('connections.title'), value: stats?.connections },
+  ] as const;
 
   return (
-    <ScreenContainer background="haze">
-      <ScrollView contentContainerStyle={styles.content}>
-        <Pressable onPress={() => router.back()} accessibilityLabel={t('common.back')}>
-          <Text style={styles.back}>‹ {t('common.back')}</Text>
+    <ScreenContainer background="profile">
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        <Pressable onPress={() => router.back()} style={styles.backButton} accessibilityRole="button" accessibilityLabel={t('common.back')}>
+          <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
         </Pressable>
-        <Text style={styles.title}>{t('profile.title')}</Text>
-
-        <Pressable onPress={onPickPhoto} style={styles.photoRow} disabled={uploadingPhoto}>
-          <Avatar name={displayName} photoUrl={photoUrl} size={72} />
-          <View style={{ flex: 1, gap: 3 }}><Text style={styles.author}>{displayName}</Text><Text style={styles.photoLabel}>{uploadingPhoto ? t('profile.uploading') : t('profile.changePhoto')}</Text></View>
-        </Pressable>
-
-        <FieldRow label={t('profile.displayName')} value={displayName || t('profile.notSet')} onEdit={() => setEditing('displayName')} editLabel={t('profile.edit')} />
-        <FieldRow label={t('profile.username')} value={username ? `@${username}` : t('profile.notSet')} onEdit={() => setEditing('username')} editLabel={t('profile.edit')} />
-        <Text style={styles.hint}>{t('profile.usernameHintShort')}</Text>
-        <FieldRow label={t('profile.bio')} value={bio || t('profile.notSet')} onEdit={() => setEditing('bio')} editLabel={t('profile.edit')} />
-
-        <View style={styles.fieldRow}>
-          <View style={styles.fieldText}>
-            <Text style={styles.fieldLabel}>{t('profile.email')}</Text>
-            <Text style={styles.fieldValue}>{session?.user.email}</Text>
-          </View>
+        <View style={styles.titleBlock}>
+          <Text style={styles.title}>{t(locale === 'en' ? 'profile.myTitle' : 'profile.title')}</Text>
+          <LinearGradient colors={['#FFF7DA', '#F6CBE6', '#F7DBEE']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+            style={styles.titleUnderline} />
         </View>
-        <Text style={styles.hint}>{t('profile.emailHint')}</Text>
 
-        <FieldRow
-          label={t('profile.interests')}
-          value={
-            myInterestIds.length > 0
-              ? allInterests
-                  .filter((interest) => myInterestIds.includes(interest.id))
-                  .map((interest) => interest.name)
-                  .join(', ')
-              : t('profile.notSet')
-          }
-          onEdit={() => setEditingInterests(true)}
-          editLabel={t('profile.edit')}
-        />
+        <View style={styles.hero}>
+          <Pressable accessibilityRole="button" accessibilityLabel={uploadingPhoto ? t('profile.uploading') : t('profile.changePhoto')}
+            onPress={onPickPhoto} style={styles.avatarRing} disabled={uploadingPhoto}>
+            <Avatar name={displayName} photoUrl={photoUrl} size={100} />
+            <View style={styles.camera}>
+              <Ionicons name="camera-outline" size={19} color={colors.textPrimary} />
+            </View>
+          </Pressable>
+          <Text style={styles.author}>{displayName}</Text>
+          {uploadingPhoto && <Text style={styles.hint}>{t('profile.uploading')}</Text>}
+        </View>
 
-        <View style={styles.toggleRow}>
+        <View style={styles.counters}>
+          {counters.map(counter => <View key={counter.icon} style={styles.counter}>
+            <View style={styles.counterValue}>
+              <Ionicons name={counter.icon} size={17} color={counter.icon === 'heart-outline' ? colors.danger : '#40476D'} />
+              <Text style={styles.counterNumber}>{counter.value ?? '?'}</Text>
+            </View>
+            <Text style={styles.counterLabel}>{counter.label}</Text>
+          </View>)}
+        </View>
+
+        <View style={styles.group}>
+          <FieldRow icon="person-outline" label={t('profile.name')} value={displayName} onEdit={() => setEditing('displayName')} editLabel={t('profile.edit')} />
+        </View>
+        <View style={styles.group}>
+          <FieldRow icon="chatbox-ellipses-outline" label={t('profile.bio')} value={bio || t('profile.notSet')} onEdit={() => setEditing('bio')} editLabel={t('profile.edit')} />
+          <FieldRow icon="mail-outline" label={t('profile.email')} value={session?.user.email ?? ''} badge={t('profile.private')} hint={t('profile.emailHint')} divided />
+          <FieldRow icon="heart-outline" label={t('profile.interests')} value={interests || t('profile.notSet')} onEdit={() => setEditingInterests(true)} editLabel={t('profile.edit')} divided />
+          <FieldRow icon="globe-outline" label={t('profile.defaultAppLanguage')} value={languageLabel(appLanguage)}
+            onEdit={() => setEditingLanguage('app')} editLabel={t('profile.edit')} divided />
+          <FieldRow icon="globe-outline" label={t('profile.defaultLanguage')} value={languageLabel(preferredLanguage)}
+            onEdit={() => setEditingLanguage('translation')} editLabel={t('profile.edit')} divided />
+          <FieldRow label={t('profile.translationsUsedToday')} icon="language"
+            value={translationUsage ? `${translationUsage.used} / ${translationUsage.limit}` : '? / ?'}
+            hint={t('profile.translationsUsedHint')} divided />
+        </View>
+
+        <View style={[styles.group, styles.toggleRow]}>
+          <Ionicons name="eye-off-outline" size={22} color="#40476D" />
           <Text style={styles.toggleLabel}>{t('profile.showIdentity')}</Text>
-          <Switch value={showIdentity} onValueChange={onToggleIdentity} />
+          <Switch accessibilityLabel={t('profile.showIdentity')} value={showIdentity} onValueChange={onToggleIdentity} />
         </View>
-
-        <FieldRow
-          label={t('profile.defaultLanguage')}
-          value={languageLabel(preferredLanguage)}
-          onEdit={() => setEditingLanguage(true)}
-          editLabel={t('profile.edit')}
-        />
-
-        {/* Always rendered, with a placeholder until the count arrives —
-            mounting it only once the fetch resolved shifted everything
-            below it down mid-tap. */}
-        <View style={styles.fieldRow}>
-          <View style={styles.fieldText}>
-            <Text style={styles.fieldLabel}>{t('profile.translationsUsedToday')}</Text>
-            <Text style={styles.fieldValue}>
-              {translationUsage ? `${translationUsage.used} / ${translationUsage.limit}` : '– / –'}
-            </Text>
-          </View>
-        </View>
-        <Text style={styles.hint}>{t('profile.translationsUsedHint')}</Text>
 
         {mutedUsers.length > 0 && (
           <View style={styles.mutedSection}>
             <Text style={styles.fieldLabel}>{t('profile.muted')}</Text>
             {mutedUsers.map((u) => (
-              <View key={u.userId} style={styles.fieldRow}>
+              <View key={u.userId} style={[styles.group, styles.fieldRow]}>
                 <Text style={styles.fieldValue}>{u.name}</Text>
                 <Pressable onPress={() => onUnmute(u.userId)} accessibilityLabel={`${t('profile.unmute')} ${u.name}`}>
                   <Text style={styles.editLink}>{t('profile.unmute')}</Text>
@@ -459,24 +311,24 @@ export function ProfileScreen() {
           </View>
         )}
 
-        <Pressable style={styles.fieldRow} onPress={() => router.push('/blocked-users')} accessibilityLabel="Blocked users">
-          <View style={styles.fieldText}>
-            <Text style={styles.fieldValue}>Blocked users</Text>
-          </View>
-          <Text style={styles.editLink}>View</Text>
-        </Pressable>
+        <View style={styles.group}>
+          <FieldRow icon="people-outline" value={t('profile.blockedUsers')} editLabel={t('profile.view')}
+            onEdit={() => router.push('/blocked-users')} />
+        </View>
 
         {error && <Text style={styles.error}>{error}</Text>}
 
-        <Button label={t('profile.signOut')} variant="destructive" onPress={() => supabase.auth.signOut()} />
+        <Button label={t('profile.signOut')} variant="destructive" style={styles.signOut}
+          labelColor="#A62E46" icon={<Ionicons name="log-out-outline" size={19} color="#A62E46" />} onPress={() => supabase.auth.signOut()} />
       </ScrollView>
 
       {editing && (
         <EditFieldModal
           visible
           label={FIELD_CONFIG[editing].label}
-          value={editing === 'displayName' ? displayName : editing === 'username' ? username : bio}
+          value={editing === 'displayName' ? displayName : bio}
           maxLength={FIELD_CONFIG[editing].maxLength}
+          required={editing === 'displayName'}
           multiline={FIELD_CONFIG[editing].multiline}
           autoCapitalize={FIELD_CONFIG[editing].autoCapitalize}
           hint={FIELD_CONFIG[editing].hint}
@@ -496,8 +348,9 @@ export function ProfileScreen() {
 
       {editingLanguage && (
         <LanguagePickerModal
-          selected={preferredLanguage}
-          onCancel={() => setEditingLanguage(false)}
+          kind={editingLanguage}
+          selected={editingLanguage === 'app' ? appLanguage : preferredLanguage}
+          onCancel={() => setEditingLanguage(null)}
           onSelect={onSelectLanguage}
         />
       )}
@@ -505,26 +358,35 @@ export function ProfileScreen() {
   );
 }
 
-function FieldRow({
-  label,
-  value,
-  onEdit,
-  editLabel,
-}: {
-  label: string;
+function FieldRow({ label, value, onEdit, editLabel, icon, badge, hint, divided }: {
+  label?: string;
   value: string;
-  onEdit: () => void;
-  editLabel: string;
+  onEdit?: () => void;
+  editLabel?: string;
+  icon?: keyof typeof Ionicons.glyphMap | 'language';
+  badge?: string;
+  hint?: string;
+  divided?: boolean;
 }) {
   return (
-    <View style={styles.fieldRow}>
+    <View style={[styles.fieldRow, divided && styles.divider]} accessibilityHint={hint}>
+      {icon && <View style={styles.fieldIcon}>
+        {icon === 'language' ? <MaterialIcons name="translate" size={20} color="#40476D" />
+          : <Ionicons name={icon} size={20} color="#40476D" />}
+      </View>}
       <View style={styles.fieldText}>
-        <Text style={styles.fieldLabel}>{label}</Text>
+        {label && <Text style={styles.fieldLabel}>{label}</Text>}
         <Text style={styles.fieldValue}>{value}</Text>
       </View>
-      <Pressable onPress={onEdit} accessibilityLabel={`${editLabel} ${label}`}>
+      {badge && <View style={styles.badge}>
+        <Ionicons name="lock-closed-outline" size={13} color="#40476D" />
+        <Text style={styles.fieldLabel}>{badge}</Text>
+      </View>}
+      {onEdit && <Pressable style={styles.edit} onPress={onEdit} accessibilityRole="button"
+        accessibilityLabel={`${editLabel} ${label ?? value}`}>
         <Text style={styles.editLink}>{editLabel}</Text>
-      </Pressable>
+        <Ionicons name="chevron-forward" size={15} color="#40476D" />
+      </Pressable>}
     </View>
   );
 }
@@ -535,11 +397,9 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
   },
-  back: {
-    fontFamily: typography.fontFamily,
-    fontSize: typography.size.md,
-    color: '#25466E',
-  },
+  backButton: { width: 44, height: 44, justifyContent: 'center', marginLeft: -spacing.sm },
+  titleBlock: { alignItems: 'flex-start', gap: 5 },
+  titleUnderline: { width: '32%', maxWidth: 126, height: 4, borderRadius: 4, transform: [{ rotate: '-2deg' }] },
   title: {
     fontFamily: typography.fontFamily,
     fontSize: typography.size.xl,
@@ -552,29 +412,24 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginBottom: spacing.sm,
   },
-  photoRow: {
-    backgroundColor: '#F2EDF5', padding: 18, borderRadius: 24,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  author: { fontSize: 22, fontWeight: '600', color: colors.textPrimary },
-  photoLabel: {
-    fontFamily: typography.fontFamily,
-    fontSize: typography.size.sm,
-    color: '#25466E',
-  },
-  fieldRow: {
-    backgroundColor: '#FFFCFA', minHeight: 60, boxShadow: '0px 2px 8px rgba(35,42,68,0.08)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
+  hero: { alignItems: 'center', gap: spacing.sm },
+  avatarRing: { padding: 6, borderRadius: 60, borderWidth: 1, borderColor: 'rgba(255,255,255,0.88)', backgroundColor: 'rgba(255,255,255,0.24)' },
+  camera: { position: 'absolute', right: 1, bottom: 2, width: 33, height: 33, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F1EAFB' },
+  author: { fontSize: 24, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
+  counters: { flexDirection: 'row', gap: spacing.sm },
+  counter: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.sm, gap: 3,
+    borderRadius: 28, borderWidth: 1, borderColor: 'rgba(255,255,255,0.7)', backgroundColor: 'rgba(255,252,255,0.28)' },
+  counterValue: { flexDirection: 'row', gap: 5, alignItems: 'center' },
+  counterNumber: { fontWeight: '700', color: colors.textPrimary, fontSize: typography.size.md },
+  counterLabel: { textAlign: 'center', color: '#40476D', fontSize: typography.size.xs },
+  group: { borderRadius: 24, paddingHorizontal: spacing.md, backgroundColor: 'rgba(255,252,253,0.67)',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.47)' },
+  fieldRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
+  fieldIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.34)' },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(56,43,82,0.20)' },
+  edit: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 3 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#F1E4ED', borderRadius: 16, paddingHorizontal: 7, paddingVertical: 3 },
+  signOut: { width: '85%', alignSelf: 'center', marginBottom: spacing.xl },
   fieldText: {
     flex: 1,
   },
@@ -602,6 +457,8 @@ const styles = StyleSheet.create({
     marginTop: -spacing.xs,
   },
   toggleRow: {
+    minHeight: 54,
+    paddingVertical: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -615,22 +472,6 @@ const styles = StyleSheet.create({
   },
   mutedSection: {
     gap: spacing.xs,
-  },
-  dobRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  dobDay: {
-    width: 56,
-    textAlign: 'center',
-  },
-  dobMonth: {
-    width: 56,
-    textAlign: 'center',
-  },
-  dobYear: {
-    width: 80,
-    textAlign: 'center',
   },
   error: {
     fontFamily: typography.fontFamily,

@@ -2,14 +2,19 @@ import { z } from 'zod';
 
 export const relationshipIntentSchema = z.enum(['friendship', 'romance', 'open', 'just_sharing']);
 
+const appLanguage = z.enum(["en","es","pt","fr","de","it","nl","pl","sv","el","tr","ru","uk","hi","bn","pa","gu","mr","ta","te","kn","ml","th","vi","id","ms","tl","ko","ja","zh-CN","zh-TW","sw"]);
+const translationLanguage = z.string().trim().min(2).max(10).regex(/^[a-zA-Z-]+$/);
+
+export const profileSetupSchema = z.object({
+  displayName: z.string().trim().min(1).max(60),
+  dateOfBirth: z.iso.date(),
+  appLanguage,
+  preferredLanguage: translationLanguage,
+});
+export type ProfileSetup = z.infer<typeof profileSetupSchema>;
+
 export const upsertProfileSchema = z.object({
   displayName: z.string().trim().min(1).max(60),
-  username: z
-    .string()
-    .trim()
-    .min(3)
-    .max(24)
-    .regex(/^[a-z0-9_]+$/, 'Lowercase letters, numbers and underscores only'),
   bio: z.string().trim().max(280).optional(),
   country: z.string().trim().length(2).optional(),
   relationshipIntent: relationshipIntentSchema.optional(),
@@ -21,7 +26,7 @@ export const upsertProfileSchema = z.object({
 });
 export type UpsertProfile = z.infer<typeof upsertProfileSchema>;
 
-export const usernameParamSchema = z.string().trim().min(1);
+export const userIdParamSchema = z.uuid();
 
 export const updatePreferencesSchema = z.object({
   showIdentityOnContent: z.boolean().optional(),
@@ -33,14 +38,8 @@ export const updatePreferencesSchema = z.object({
   // A language code (e.g. "en", "es", "pt-BR") to translate thoughts,
   // replies and bios into, or null to turn translation off and see content
   // exactly as written. Omitted (not sent) leaves it unchanged.
-  preferredLanguage: z
-    .string()
-    .trim()
-    .min(2)
-    .max(10)
-    .regex(/^[a-zA-Z-]+$/)
-    .nullable()
-    .optional(),
+  preferredLanguage: translationLanguage.nullable().optional(),
+  appLanguage: appLanguage.optional(),
 });
 export type UpdatePreferences = z.infer<typeof updatePreferencesSchema>;
 

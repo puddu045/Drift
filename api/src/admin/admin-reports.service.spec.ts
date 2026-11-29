@@ -40,10 +40,10 @@ describe('AdminReportsService', () => {
       supabaseAdmin.listAdmins.mockResolvedValue([
         { id: 'mod-1', email: 'mod@x.com', role: 'admin', adminRole: 'moderator' },
       ]);
-      prisma.userProfile.findMany.mockResolvedValue([{ userId: 'mod-1', displayName: 'Mod', username: 'mod1' }]);
+      prisma.userProfile.findMany.mockResolvedValue([{ userId: 'mod-1', displayName: 'Mod' }]);
 
       await expect(service.listAssignableAdmins()).resolves.toEqual([
-        { id: 'mod-1', email: 'mod@x.com', role: 'admin', adminRole: 'moderator', displayName: 'Mod', username: 'mod1' },
+        { id: 'mod-1', email: 'mod@x.com', role: 'admin', adminRole: 'moderator', displayName: 'Mod' },
       ]);
     });
   });

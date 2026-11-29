@@ -14,7 +14,7 @@ Priority follows the spec's own P0/P1/P2 definition: P0 = critical vulnerabiliti
 
 | Requirement | Priority | Status | Evidence |
 |---|---|---|---|
-| Search/filter by username | — | IMPLEMENTED | `admin-users.service.ts` `list()` |
+| Search/filter by name | — | IMPLEMENTED | `admin-users.service.ts` `list()` |
 | Search/filter by email | P1 | MISSING | No email field anywhere — Supabase Auth owns email, nothing mirrored into this DB |
 | Search/filter by account ID | — | IMPLEMENTED | `GET /admin/users/:userId` |
 | Search/filter by status | P1 | MISSING | `listUsersQuerySchema` has no `status` param |

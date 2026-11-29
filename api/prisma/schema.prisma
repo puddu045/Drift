@@ -138,7 +138,6 @@ model User {
 model UserProfile {
   userId             String             @id @db.Uuid
   displayName        String
-  username           String             @unique
   photoUrl           String?
   bio                String?
   country             String?
@@ -166,6 +165,7 @@ model UserPreferences {
   // above (languages the user understands/speaks, not yet wired to
   // anything) — this one drives TranslationService.
   preferredLanguage         String?
+  appLanguage               String?
   showCountry               Boolean @default(false)
   showActivity              Boolean @default(false)
   discoverable              Boolean @default(true)

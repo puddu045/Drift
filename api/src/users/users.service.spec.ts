@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, ServiceUnavailableException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { vi } from 'vitest';
 
@@ -88,19 +88,7 @@ describe('UsersService', () => {
   });
 
   describe('upsertProfile', () => {
-    const data = { displayName: 'Alice', username: 'alice' } as const;
-
-    it('rejects a username already taken by someone else', async () => {
-      prisma.userProfile.findUnique.mockResolvedValue({ userId: 'other-user' });
-      await expect(service.upsertProfile('u1', data)).rejects.toThrow(ConflictException);
-      expect(prisma.userProfile.upsert).not.toHaveBeenCalled();
-    });
-
-    it('allows the same user to keep their own username', async () => {
-      prisma.userProfile.findUnique.mockResolvedValue({ userId: 'u1' });
-      prisma.userProfile.upsert.mockResolvedValue({ userId: 'u1', ...data });
-      await expect(service.upsertProfile('u1', data)).resolves.toMatchObject({ userId: 'u1' });
-    });
+    const data = { displayName: 'Alice' } as const;
 
     it('rejects creating a brand-new profile when registration_disabled is on', async () => {
       prisma.userProfile.findUnique.mockResolvedValue(null);
@@ -142,7 +130,7 @@ describe('UsersService', () => {
       ).resolves.toMatchObject({ userId: 'u1' });
     });
 
-    it('allows a free username', async () => {
+    it('updates the profile using the immutable account ID', async () => {
       prisma.userProfile.findUnique.mockResolvedValue(null);
       prisma.userProfile.upsert.mockResolvedValue({ userId: 'u1', ...data });
       await expect(service.upsertProfile('u1', data)).resolves.toMatchObject({ userId: 'u1' });
@@ -209,7 +197,6 @@ describe('UsersService', () => {
         where: { userId: 'u1' },
         data: expect.objectContaining({
           displayName: 'Deleted user',
-          username: 'deleted_u1',
           photoUrl: null,
           bio: null,
           country: null,
@@ -225,7 +212,6 @@ describe('UsersService', () => {
       prisma.userProfile.findUnique.mockResolvedValue({
         userId: 'u1',
         displayName: 'Alice',
-        username: 'alice',
         photoUrl: null,
         bio: null,
         relationshipIntent: 'just_sharing',
@@ -242,7 +228,6 @@ describe('UsersService', () => {
       prisma.userProfile.findUnique.mockResolvedValue({
         userId: 'u1',
         displayName: 'Alice',
-        username: 'alice',
         photoUrl: null,
         bio: null,
         relationshipIntent: 'just_sharing',
@@ -259,7 +244,6 @@ describe('UsersService', () => {
       prisma.userProfile.findUnique.mockResolvedValue({
         userId: 'u1',
         displayName: 'Alice',
-        username: 'alice',
         photoUrl: null,
         bio: null,
         relationshipIntent: 'just_sharing',

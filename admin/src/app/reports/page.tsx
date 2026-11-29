@@ -26,7 +26,7 @@ function reportContent(report: AdminReport) {
   if (report.reply) return { label: 'Reply', text: report.reply.text, deleted: !!report.reply.deletedAt };
   if (report.message) return { label: 'Message', text: null, deleted: !!report.message.deletedAt };
   const label = report.targetType === 'underage_suspected' ? 'Suspected underage' : 'Profile';
-  return { label, text: report.reportedUserId ?? '—', deleted: false };
+  return { label, text: report.reportedUserName ?? '—', deleted: false };
 }
 
 export default function ReportsPage() {

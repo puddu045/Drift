@@ -56,11 +56,11 @@ async function createProfiledPair(app: INestApplication<App>) {
   await request(app.getHttpServer())
     .patch('/profiles/me')
     .set('Authorization', `Bearer ${sender}`)
-    .send({ displayName: 'Sender', username: `sender${senderId.slice(0, 8)}` });
+    .send({ displayName: 'Sender' });
   await request(app.getHttpServer())
     .patch('/profiles/me')
     .set('Authorization', `Bearer ${recipient}`)
-    .send({ displayName: 'Recipient', username: `recipient${recipientId.slice(0, 8)}` });
+    .send({ displayName: 'Recipient' });
 
   return { senderId, recipientId, sender, recipient };
 }

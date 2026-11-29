@@ -51,7 +51,14 @@ export class AdminReportsService {
     });
 
     const nextCursor = reports.length === query.limit ? reports[reports.length - 1].id : null;
-    return { reports, nextCursor };
+    const profileIds = [...new Set(reports.map(report => report.reportedUserId).filter((id): id is string => !!id))];
+    const profiles = profileIds.length ? await this.prisma.userProfile.findMany({
+      where: { userId: { in: profileIds } }, select: { userId: true, displayName: true },
+    }) : [];
+    const names = new Map(profiles.map(profile => [profile.userId, profile.displayName]));
+    return { reports: reports.map(report => ({
+      ...report, reportedUserName: report.reportedUserId ? names.get(report.reportedUserId) ?? null : null,
+    })), nextCursor };
   }
 
   /**

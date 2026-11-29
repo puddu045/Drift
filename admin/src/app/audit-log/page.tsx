@@ -38,11 +38,10 @@ export default function AuditLogPage() {
               {entries.map((entry) => (
                 <tr key={entry.id} className="border-b border-slate-100 align-top">
                   <td className="py-2 whitespace-nowrap">{new Date(entry.createdAt).toLocaleString()}</td>
-                  <td className="py-2 font-mono text-xs">{entry.actorId}</td>
+                  <td className="py-2 font-mono text-xs">{entry.actorName ?? 'Administrator'}</td>
                   <td className="py-2">{entry.action}</td>
                   <td className="py-2 font-mono text-xs">
-                    {entry.targetType ? `${entry.targetType}:` : ''}
-                    {entry.targetId}
+                    {entry.targetName ?? entry.targetType ?? '?'}
                   </td>
                 </tr>
               ))}

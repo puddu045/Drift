@@ -15,6 +15,19 @@ export class AdminAuditLogService {
     });
 
     const nextCursor = entries.length === query.limit ? entries[entries.length - 1].id : null;
-    return { entries, nextCursor };
+    const people = [...new Set(entries.flatMap(entry => [
+      entry.actorId,
+      ...(entry.targetType === 'user' || entry.targetType === 'admin_role' ? [entry.targetId] : []),
+    ]).filter((id): id is string => !!id))];
+    const profiles = people.length ? await this.prisma.userProfile.findMany({
+      where: { userId: { in: people } }, select: { userId: true, displayName: true },
+    }) : [];
+    const names = new Map(profiles.map(profile => [profile.userId, profile.displayName]));
+    return { entries: entries.map(entry => ({
+      ...entry,
+      actorName: names.get(entry.actorId) ?? null,
+      targetName: (entry.targetType === 'user' || entry.targetType === 'admin_role') && entry.targetId
+        ? names.get(entry.targetId) ?? null : null,
+    })), nextCursor };
   }
 }

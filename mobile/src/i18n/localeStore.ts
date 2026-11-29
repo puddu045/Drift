@@ -14,8 +14,8 @@ export function getLocale(): SupportedUiLocale {
   return currentLocale;
 }
 
-export function setPreferredLanguage(preferredLanguage: string | null | undefined): void {
-  const next = resolveUiLocale(preferredLanguage);
+export function setAppLanguage(appLanguage: string | null | undefined): void {
+  const next = resolveUiLocale(appLanguage);
   if (next === currentLocale) return;
   currentLocale = next;
   listeners.forEach((listener) => listener());

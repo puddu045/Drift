@@ -1,34 +1,54 @@
-import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { Throttle } from '@nestjs/throttler';
 
 import type { AuthenticatedUser } from '../auth/current-user.js';
-import type { SetInterests, UpdatePreferences, UpsertProfile } from './users.schemas.js';
+import type { ProfileSetup, SetInterests, UpdatePreferences, UpsertProfile } from './users.schemas.js';
 import {
+  profileSetupSchema,
   setInterestsSchema,
   updatePreferencesSchema,
   upsertProfileSchema,
-  usernameParamSchema,
+  userIdParamSchema,
 } from './users.schemas.js';
 import { UsersService } from './users.service.js';
+
+// Previous apps keep this value in edit state and call toLowerCase on it.
+// A blank placeholder supports those builds without storing or requiring a handle.
+function forProfileClient<T extends object>(profile: T, identity?: string) {
+  return identity === 'name' ? profile : { ...profile, username: '' };
+}
 
 @Controller('profiles')
 export class UsersController {
   constructor(private readonly users: UsersService) {}
 
   @Get('me')
-  async getOwnProfile(@CurrentUser() user: AuthenticatedUser) {
+  async getOwnProfile(@CurrentUser() user: AuthenticatedUser, @Query('identity') identity?: string) {
     const profile = await this.users.getOwnProfile(user.id);
     if (!profile) throw new NotFoundException('Profile not set up yet');
-    return profile;
+    return forProfileClient(profile, identity);
+  }
+
+  @Post('me/setup')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  setupProfile(@CurrentUser() user: AuthenticatedUser, @Body({ schema: profileSetupSchema }) body: ProfileSetup) {
+    return this.users.completeProfile(user.id, body);
+  }
+
+  @Get('me/stats')
+  profileStats(@CurrentUser() user: AuthenticatedUser) {
+    return this.users.profileStats(user.id);
   }
 
   @Patch('me')
   async upsertOwnProfile(
     @CurrentUser() user: AuthenticatedUser,
     @Body({ schema: upsertProfileSchema }) body: UpsertProfile,
+    @Query('identity') identity?: string,
   ) {
-    return this.users.upsertProfile(user.id, body);
+    return forProfileClient(await this.users.upsertProfile(user.id, body), identity);
   }
 
   @Patch('me/preferences')
@@ -67,15 +87,16 @@ export class UsersController {
   @Get(':userId')
   async getPublicProfile(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('userId', { schema: usernameParamSchema }) userId: string,
+    @Param('userId', { schema: userIdParamSchema }) userId: string,
+    @Query('identity') identity?: string,
   ) {
-    return this.users.getPublicProfile(user.id, userId);
+    return forProfileClient(await this.users.getPublicProfile(user.id, userId), identity);
   }
 
   @Get(':userId/thoughts')
   async getPublicThoughts(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('userId', { schema: usernameParamSchema }) userId: string,
+    @Param('userId', { schema: userIdParamSchema }) userId: string,
   ) {
     return this.users.listPublicThoughtsByAuthor(user.id, userId);
   }
@@ -87,7 +108,7 @@ export class UsersController {
   @HttpCode(200)
   async translateBio(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('userId', { schema: usernameParamSchema }) userId: string,
+    @Param('userId', { schema: userIdParamSchema }) userId: string,
   ) {
     return this.users.translateBio(user.id, userId);
   }

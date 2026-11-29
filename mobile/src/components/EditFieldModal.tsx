@@ -13,6 +13,7 @@ type Props = {
   hint?: string;
   multiline?: boolean;
   maxLength?: number;
+  required?: boolean;
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   onCancel: () => void;
   onSave: (value: string) => void;
@@ -25,6 +26,7 @@ export function EditFieldModal({
   hint,
   multiline,
   maxLength,
+  required,
   autoCapitalize,
   onCancel,
   onSave,
@@ -53,7 +55,7 @@ export function EditFieldModal({
           {hint && <Text style={styles.hint}>{hint}</Text>}
           <View style={styles.actions}>
             <Button label="Cancel" variant="ghost" onPress={onCancel} style={styles.actionButton} />
-            <Button label="Save" onPress={() => onSave(draft.trim())} style={styles.actionButton} />
+            <Button label="Save" onPress={() => onSave(draft.trim())} disabled={required && !draft.trim()} style={styles.actionButton} />
           </View>
         </ScrollView>
       </View>

@@ -1,11 +1,11 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 
 import { BlocksService } from '../blocks/blocks.service.js';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { dailyTranslateLimit, TranslationService } from '../translation/translation.service.js';
-import { SetInterests, UpdatePreferences, UpsertProfile } from './users.schemas.js';
+import { ProfileSetup, SetInterests, UpdatePreferences, UpsertProfile } from './users.schemas.js';
 
 const MINIMUM_AGE_YEARS = 18;
 
@@ -67,7 +67,45 @@ export class UsersService {
       ...profile,
       showIdentityOnContent: preferences?.showIdentityOnContent ?? false,
       preferredLanguage: preferences?.preferredLanguage ?? null,
+      appLanguage: preferences?.appLanguage ?? null,
     };
+  }
+
+  async completeProfile(userId: string, input: ProfileSetup) {
+    if (!isAtLeastAge(input.dateOfBirth, MINIMUM_AGE_YEARS)) {
+      throw new BadRequestException(`You must be at least ${MINIMUM_AGE_YEARS} years old to use this app.`);
+    }
+    const current = await this.getOwnProfile(userId);
+    if (current) return current;
+    await this.featureFlags.assertNotDisabled('registration_disabled', 'New account setup is temporarily disabled.');
+
+    const { displayName, dateOfBirth, appLanguage, preferredLanguage } = input;
+    await this.prisma.$transaction(async tx => {
+      // A repeated or concurrent setup request must preserve the first saved profile.
+      const created = await tx.userProfile.createMany({
+        data: { userId, displayName, dateOfBirth: new Date(dateOfBirth) },
+        skipDuplicates: true,
+      });
+      if (created.count) {
+        await tx.userPreferences.upsert({
+          where: { userId },
+          update: { appLanguage, preferredLanguage },
+          create: { userId, languages: [], appLanguage, preferredLanguage },
+        });
+      }
+    });
+    return this.getOwnProfile(userId);
+  }
+
+  async profileStats(userId: string) {
+    const [thoughts, replies, connections] = await Promise.all([
+      this.prisma.thought.count({ where: { authorId: userId, deletedAt: null } }),
+      this.prisma.thoughtReply.count({ where: { authorId: userId, deletedAt: null, thought: { deletedAt: null } } }),
+      this.prisma.connection.count({
+        where: { removedAt: null, OR: [{ userAId: userId }, { userBId: userId }] },
+      }),
+    ]);
+    return { thoughts, replies, connections };
   }
 
   async upsertProfile(userId: string, data: UpsertProfile) {
@@ -84,14 +122,6 @@ export class UsersService {
     }
     if (data.photoUrl && data.photoUrl !== existingProfile?.photoUrl) {
       await this.featureFlags.assertNotDisabled('uploads_disabled', 'Profile photo uploads are temporarily disabled.');
-    }
-
-    const existingUsername = await this.prisma.userProfile.findUnique({
-      where: { username: data.username },
-      select: { userId: true },
-    });
-    if (existingUsername && existingUsername.userId !== userId) {
-      throw new ConflictException('Username is already taken');
     }
 
     const { dateOfBirth, ...rest } = data;
@@ -112,8 +142,6 @@ export class UsersService {
    * account itself can never sign in again (status !== 'active' is checked
    * on every request in SupabaseAuthProvider, so this takes effect on the
    * user's very next request even with their still-valid access token).
-   * Username is set from the user's own id, not a short fragment of it, so
-   * it can never collide with a real or another deleted account's username.
    */
   async deleteOwnAccount(userId: string) {
     await this.prisma.$transaction([
@@ -122,7 +150,6 @@ export class UsersService {
         where: { userId },
         data: {
           displayName: 'Deleted user',
-          username: `deleted_${userId}`,
           photoUrl: null,
           bio: null,
           country: null,
@@ -153,7 +180,6 @@ export class UsersService {
     return {
       userId: profile.userId,
       displayName: profile.displayName,
-      username: profile.username,
       photoUrl: profile.photoUrl,
       bio: profile.bio,
       relationshipIntent: profile.relationshipIntent,

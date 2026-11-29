@@ -4,7 +4,7 @@ export type AdminUser = {
   id: string;
   status: 'active' | 'suspended' | 'banned' | 'deleted';
   createdAt: string;
-  profile: { displayName: string; username: string } | null;
+  profile: { displayName: string } | null;
 };
 
 export function listUsers(params: { search?: string; cursor?: string }) {
@@ -26,6 +26,7 @@ export type AdminReport = {
   replyId: string | null;
   messageId: string | null;
   reportedUserId: string | null;
+  reportedUserName?: string | null;
   reason: string;
   status: 'open' | 'reviewing' | 'resolved' | 'dismissed';
   assignedAdminId: string | null;
@@ -75,6 +76,8 @@ export function listAssignableAdmins() {
 export type AuditLogEntry = {
   id: string;
   actorId: string;
+  actorName?: string | null;
+  targetName?: string | null;
   action: string;
   targetType: string | null;
   targetId: string | null;
@@ -122,7 +125,6 @@ export type AdminRoleUser = {
   role: 'user' | 'admin';
   adminRole: AdminRole | null;
   displayName: string | null;
-  username: string | null;
 };
 
 export function listAdminRoles() {

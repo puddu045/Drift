@@ -14,14 +14,7 @@ const LocaleContext = createContext<LocaleContextValue>({
   t: (key) => TRANSLATIONS.en[key] ?? key,
 });
 
-/**
- * Drives the app's own UI language from the same "default translation
- * language" the user sets in Profile — one setting for both content
- * translation and app chrome. The actual locale lives in localeStore (set
- * once the profile loads, and again whenever ProfileScreen's language
- * picker changes it) so every screen under this provider re-renders in the
- * new language immediately, with no app restart.
- */
+// UI locale is independent of the language used to translate content.
 export function LocaleProvider({ children }: PropsWithChildren) {
   const locale = useSyncExternalStore(subscribeLocale, getLocale);
 

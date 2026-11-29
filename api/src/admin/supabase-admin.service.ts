@@ -12,9 +12,9 @@ export type SupabaseAdminUser = {
   adminRole: AdminRole | null;
 };
 
-export type EnrichedAdminUser = SupabaseAdminUser & { displayName: string | null; username: string | null };
+export type EnrichedAdminUser = SupabaseAdminUser & { displayName: string | null };
 
-/** Adds this app's own profile data (display name/username) to a list of
+/** Adds this app's own profile data (name) to a list of
  * Supabase accounts — shared by anything that needs to show an admin's name
  * rather than a bare email, e.g. the Admin Roles page and the Support
  * page's assignee picker. */
@@ -25,13 +25,12 @@ export async function enrichAdminUsers(
   if (users.length === 0) return [];
   const profiles = await prisma.userProfile.findMany({
     where: { userId: { in: users.map((u) => u.id) } },
-    select: { userId: true, displayName: true, username: true },
+    select: { userId: true, displayName: true },
   });
   const byId = new Map(profiles.map((p) => [p.userId, p]));
   return users.map((u) => ({
     ...u,
     displayName: byId.get(u.id)?.displayName ?? null,
-    username: byId.get(u.id)?.username ?? null,
   }));
 }
 

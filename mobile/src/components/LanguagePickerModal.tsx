@@ -1,10 +1,12 @@
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { useTranslation, SUPPORTED_UI_LOCALES } from '@/i18n';
 import { LANGUAGES } from '@/features/profile/languages';
 import { colors, radius, spacing, typography } from '@/theme';
 
 type Props = {
   selected: string | null;
+  kind?: 'app' | 'translation';
   onSelect: (code: string) => void;
   /** Settings-row use (changing an already-set language) can be dismissed
    * without picking one; the mandatory first-time prompt can't — omit
@@ -12,7 +14,12 @@ type Props = {
   onCancel?: () => void;
 };
 
-export function LanguagePickerModal({ selected, onSelect, onCancel }: Props) {
+export function LanguagePickerModal({ selected, kind = 'translation', onSelect, onCancel }: Props) {
+  const { t } = useTranslation();
+  const uiLanguages = kind === 'app';
+  const choices = uiLanguages
+    ? LANGUAGES.filter(item => (SUPPORTED_UI_LOCALES as readonly string[]).includes(item.code))
+    : LANGUAGES;
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
       <View style={styles.backdrop}>
@@ -20,13 +27,10 @@ export function LanguagePickerModal({ selected, onSelect, onCancel }: Props) {
           <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} accessibilityLabel="Close" />
         )}
         <View style={styles.card}>
-          <Text style={styles.label}>Default translation language</Text>
-          <Text style={styles.hint}>
-            Whenever you tap Translate on a post, reply or bio, it&rsquo;s translated into this language.
-            Doesn&rsquo;t change what you post — only what Translate shows you.
-          </Text>
+          <Text style={styles.label}>{t(uiLanguages ? 'profile.defaultAppLanguage' : 'profile.defaultLanguage')}</Text>
+          <Text style={styles.hint}>{t(uiLanguages ? 'profile.appLanguageHint' : 'profile.languageHint')}</Text>
           <ScrollView style={styles.list}>
-            {LANGUAGES.map((language) => (
+            {choices.map((language) => (
               <Option
                 key={language.code}
                 label={language.label}
@@ -43,7 +47,7 @@ export function LanguagePickerModal({ selected, onSelect, onCancel }: Props) {
 
 function Option({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   return (
-    <Pressable style={styles.option} onPress={onPress}>
+    <Pressable style={styles.option} onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: active }}>
       <Text style={[styles.optionLabel, active && styles.optionLabelActive]}>{label}</Text>
       {active && <Text style={styles.check}>✓</Text>}
     </Pressable>

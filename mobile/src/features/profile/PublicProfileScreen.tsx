@@ -109,7 +109,6 @@ export function PublicProfileScreen({ userId }: Props) {
             <Avatar name={profile.displayName} photoUrl={profile.photoUrl} size={56} />
             <View style={styles.profileText}>
               <Text style={styles.name}>{profile.displayName}</Text>
-              <Text style={styles.username}>@{profile.username}</Text>
             </View>
           </Card>
           {profile.bio && (
@@ -248,11 +247,6 @@ const styles = StyleSheet.create({
     fontSize: typography.size.lg,
     fontWeight: typography.weight.bold,
     color: colors.textPrimary,
-  },
-  username: {
-    fontFamily: typography.fontFamily,
-    fontSize: typography.size.sm,
-    color: colors.textSecondary,
   },
   bio: {
     fontFamily: typography.fontFamily,

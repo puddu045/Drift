@@ -29,7 +29,7 @@ Status key: ✅ done · 🔜 next · ⏳ later
   CRUD, thought create/discover/react/reply/report, rate limiting (60 req/min).
 - ✅ Unit tests (mocked Prisma) + e2e tests (real HTTP requests against a test database) +
   lint, all passing. Verified by hand with signed test tokens: auth guard, validation errors,
-  ownership checks, rate-limit 429s, soft delete, username conflicts.
+  ownership checks, rate-limit 429s, soft delete, duplicate names.
 - ✅ Seed script with clearly-labeled sample thoughts for local development.
 - ✅ Real Supabase project created and auth verified end-to-end against it with a genuine
   Supabase-issued token (not just local test tokens) — see DECISIONS.md.
