@@ -190,8 +190,15 @@ describe('Realtime gateway (e2e)', () => {
     // relies on (see mobile/src/features/realtime/socket.ts): a dropped
     // socket gets a brand new socket.id on reconnect and starts in no
     // rooms, so the client must re-send conversation.join itself — the
-    // server never remembers it across the gap.
+    // server never remembers it across the gap. Probed with `typing`,
+    // which stays exclusively conversation-room-scoped (unlike
+    // message.created, which also reaches the user's personal room — see
+    // "updates a conversation preview live even without the room joined").
     const { sender, recipient, conversationId } = await createConnectedPair(app);
+    const senderClient = await connectClient(url, sender);
+    clients.push(senderClient);
+    await senderClient.emitWithAck('conversation.join', { conversationId });
+
     const firstConnection = await connectClient(url, recipient);
     await firstConnection.emitWithAck('conversation.join', { conversationId });
     firstConnection.disconnect();
@@ -199,22 +206,30 @@ describe('Realtime gateway (e2e)', () => {
     const reconnected = await connectClient(url, recipient);
     clients.push(reconnected);
 
-    const missedBeforeRejoin = waitForEvent(reconnected, 'message.created', 300);
-    await request(app.getHttpServer())
-      .post(`/conversations/${conversationId}/messages`)
-      .set('Authorization', `Bearer ${sender}`)
-      .send({ text: 'sent right after reconnecting, before rejoining' })
-      .expect(201);
+    const missedBeforeRejoin = waitForEvent(reconnected, 'typing.started', 300);
+    senderClient.emit('typing', { conversationId, isTyping: true });
     await expect(missedBeforeRejoin).rejects.toThrow();
 
     await reconnected.emitWithAck('conversation.join', { conversationId });
-    const receivedAfterRejoin = waitForEvent(reconnected, 'message.created');
+    const receivedAfterRejoin = waitForEvent(reconnected, 'typing.started');
+    senderClient.emit('typing', { conversationId, isTyping: true });
+    await expect(receivedAfterRejoin).resolves.toMatchObject({ conversationId });
+  });
+
+  it("updates a conversation preview live even without the room joined — message.created also reaches each participant's own user room", async () => {
+    const { sender, recipient, conversationId } = await createConnectedPair(app);
+    const recipientClient = await connectClient(url, recipient);
+    clients.push(recipientClient);
+    // Deliberately never joins the conversation room — this is the
+    // Connections-list case, not an open chat screen.
+
+    const recipientEvent = waitForEvent<{ conversationId: string; text: string }>(recipientClient, 'message.created');
     await request(app.getHttpServer())
       .post(`/conversations/${conversationId}/messages`)
       .set('Authorization', `Bearer ${sender}`)
-      .send({ text: 'sent after rejoining' })
+      .send({ text: 'preview update without joining' })
       .expect(201);
-    await expect(receivedAfterRejoin).resolves.toMatchObject({ text: 'sent after rejoining' });
+    await expect(recipientEvent).resolves.toMatchObject({ conversationId, text: 'preview update without joining' });
   });
 
   it('broadcasts message.created to every socket in the conversation, sender included (for the sender\'s other devices — the client dedupes by id against its own optimistic render/REST response)', async () => {

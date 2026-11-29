@@ -17,7 +17,11 @@ import { ScreenContainer } from "@/components/ScreenContainer";
 import { SendButton } from "@/components/SendButton";
 import { useSession } from "@/features/auth/SessionProvider";
 import { blockUser, unblockUser } from "@/features/blocks/api";
-import { cachedInbox, preloadInbox } from "@/features/connections/preload";
+import {
+  cachedInbox,
+  clearBadge,
+  preloadInbox,
+} from "@/features/connections/preload";
 import { getPublicProfile, PublicProfile } from "@/features/profile/api";
 import {
   emitTyping,
@@ -173,6 +177,10 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
       // a manual-refresh fallback stay on REST; live updates while this
       // screen is open come from the socket subscriptions below.
       if (userId) {
+        // Clears the badge instantly instead of waiting on the REST round
+        // trip below to land — that round trip is still what persists the
+        // read state server-side and resyncs everything else.
+        clearBadge(userId, conversationId);
         markConversationRead(conversationId)
           .then(() => preloadInbox(userId, true))
           .then((data) => {
@@ -236,8 +244,10 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
             };
             return next;
           });
-          if (event.senderId !== userId)
+          if (event.senderId !== userId && userId) {
+            clearBadge(userId, conversationId);
             markConversationRead(conversationId).catch(() => {});
+          }
         },
       ),
       onRealtimeEvent<MessageDeliveredEvent>(

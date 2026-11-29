@@ -104,7 +104,7 @@ export class MessagesService {
       data: { conversationId, senderId: userId, text, deliveredAt: delivered ? new Date() : null },
     });
 
-    this.realtime.emitToConversation(conversationId, REALTIME_EVENTS.messageCreated, {
+    const messageCreatedPayload = {
       id: message.id,
       conversationId,
       senderId: userId,
@@ -114,7 +114,16 @@ export class MessagesService {
       // this broadcast to the optimistic entry it already rendered,
       // regardless of whether the REST response or this event arrives first.
       clientId,
-    });
+    };
+    this.realtime.emitToConversation(conversationId, REALTIME_EVENTS.messageCreated, messageCreatedPayload);
+    // Also to each participant's own user room — the conversation room
+    // only has members who've called conversation.join (i.e. that chat is
+    // currently open), so a screen that only shows a conversation preview
+    // (the Connections list) would otherwise never see this and would be
+    // stuck showing whatever REST last fetched, no matter how many new
+    // messages arrived while it wasn't open.
+    this.realtime.emitToUser(userId, REALTIME_EVENTS.messageCreated, messageCreatedPayload);
+    if (other) this.realtime.emitToUser(other.userId, REALTIME_EVENTS.messageCreated, messageCreatedPayload);
     if (delivered) {
       this.realtime.emitToConversation(conversationId, REALTIME_EVENTS.messageDelivered, {
         conversationId,

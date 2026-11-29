@@ -8,6 +8,7 @@ import type {
   ConnectionRequestAcceptedEvent,
   ConnectionRequestCancelledEvent,
   ConnectionRequestCreatedEvent,
+  MessageCreatedEvent,
   NotificationCreatedEvent,
 } from '@/features/realtime/events';
 import { REALTIME_EVENTS } from '@/features/realtime/events';
@@ -98,6 +99,21 @@ function patchInbox(userId: string, updater: (inbox: Inbox) => Inbox): void {
   listeners.forEach(listener => listener());
 }
 
+/** Optimistically zeroes a conversation's unread badge the instant the
+ * viewer opens/reads it, instead of waiting on the markRead REST round
+ * trip (markConversationRead → preloadInbox(force)) to land — that round
+ * trip is still what the server/other devices rely on, this just removes
+ * the visible lag on this one screen. Call it alongside, not instead of,
+ * the REST markRead call. */
+export function clearBadge(userId: string, conversationId: string): void {
+  patchInbox(userId, inbox => {
+    if (!(conversationId in inbox.badges)) return inbox;
+    const badges = { ...inbox.badges };
+    delete badges[conversationId];
+    return { ...inbox, badges };
+  });
+}
+
 /** Keeps the cached inbox current from live socket events — connection
  * requests, acceptances/cancellations, removals, and new-message badges —
  * instead of the Connections screen/tab badge/bell needing a refetch (or a
@@ -165,6 +181,38 @@ export function useInboxRealtimeSync(userId: string | undefined): void {
       }),
       onRealtimeEvent<ConnectionRemovedEvent>(REALTIME_EVENTS.connectionRemoved, event => {
         patchInbox(userId, inbox => ({ ...inbox, connections: inbox.connections.filter(c => c.id !== event.connectionId) }));
+      }),
+      // Reaches us via our own user room regardless of whether this
+      // conversation's chat screen is open (see
+      // MessagesService.sendMessage) — notification.created below only
+      // carries a badge-worthy signal, not the message text, so this is
+      // the one that keeps the Chats-list preview line current live.
+      onRealtimeEvent<MessageCreatedEvent>(REALTIME_EVENTS.messageCreated, event => {
+        patchInbox(userId, inbox => {
+          const otherUserId =
+            inbox.summaries[event.conversationId]?.otherUserId
+            ?? inbox.connections.find(c => c.conversationId === event.conversationId)?.otherUserId
+            ?? null;
+          return {
+            ...inbox,
+            summaries: {
+              ...inbox.summaries,
+              [event.conversationId]: {
+                conversationId: event.conversationId,
+                otherUserId,
+                lastMessage: {
+                  id: event.id,
+                  conversationId: event.conversationId,
+                  senderId: event.senderId,
+                  text: event.text,
+                  createdAt: event.createdAt,
+                  deliveredAt: null,
+                  readAt: null,
+                },
+              },
+            },
+          };
+        });
       }),
       onRealtimeEvent<NotificationCreatedEvent>(REALTIME_EVENTS.notificationCreated, event => {
         const conversationId = (event.payload as Record<string, unknown> | null)?.conversationId;
