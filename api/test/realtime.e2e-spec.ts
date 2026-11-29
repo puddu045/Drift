@@ -47,7 +47,7 @@ async function createListeningTestApp(): Promise<{ app: INestApplication<App>; u
 
 /** Creates two users with an accepted connection between them (REST, same
  * flow a real client uses) and returns their tokens and the conversation. */
-async function createConnectedPair(app: INestApplication<App>) {
+async function createProfiledPair(app: INestApplication<App>) {
   const senderId = randomUUID();
   const recipientId = randomUUID();
   const sender = signTestToken(senderId);
@@ -61,6 +61,12 @@ async function createConnectedPair(app: INestApplication<App>) {
     .patch('/profiles/me')
     .set('Authorization', `Bearer ${recipient}`)
     .send({ displayName: 'Recipient', username: `recipient${recipientId.slice(0, 8)}` });
+
+  return { senderId, recipientId, sender, recipient };
+}
+
+async function createConnectedPair(app: INestApplication<App>) {
+  const { senderId, recipientId, sender, recipient } = await createProfiledPair(app);
 
   const { body: req } = await request(app.getHttpServer())
     .post('/connection-requests')
@@ -282,5 +288,104 @@ describe('Realtime gateway (e2e)', () => {
     );
     senderClient.emit('typing', { conversationId, isTyping: true });
     await expect(recipientGetsNothing).resolves.toBe('not-received');
+  });
+
+  it('tells the recipient live when a connection request arrives', async () => {
+    const { senderId, recipientId, sender, recipient } = await createProfiledPair(app);
+    const recipientClient = await connectClient(url, recipient);
+    clients.push(recipientClient);
+
+    const created = waitForEvent<{ senderId: string }>(recipientClient, 'connection.request.created');
+    const { body: req } = await request(app.getHttpServer())
+      .post('/connection-requests')
+      .set('Authorization', `Bearer ${sender}`)
+      .send({ recipientId })
+      .expect(201);
+
+    await expect(created).resolves.toMatchObject({ id: req.id, senderId });
+  });
+
+  it('tells both sides live when a connection request is accepted', async () => {
+    const { senderId, recipientId, sender, recipient } = await createProfiledPair(app);
+    const senderClient = await connectClient(url, sender);
+    const recipientClient = await connectClient(url, recipient);
+    clients.push(senderClient, recipientClient);
+
+    const { body: req } = await request(app.getHttpServer())
+      .post('/connection-requests')
+      .set('Authorization', `Bearer ${sender}`)
+      .send({ recipientId })
+      .expect(201);
+
+    const senderEvent = waitForEvent<{ otherUserId: string }>(senderClient, 'connection.request.accepted');
+    const recipientEvent = waitForEvent<{ otherUserId: string }>(recipientClient, 'connection.request.accepted');
+
+    await request(app.getHttpServer())
+      .post(`/connection-requests/${req.id}/accept`)
+      .set('Authorization', `Bearer ${recipient}`)
+      .expect(201);
+
+    await expect(senderEvent).resolves.toMatchObject({ requestId: req.id, otherUserId: recipientId });
+    await expect(recipientEvent).resolves.toMatchObject({ requestId: req.id, otherUserId: senderId });
+  });
+
+  it('tells the sender live when their request is declined', async () => {
+    const { recipientId, sender, recipient } = await createProfiledPair(app);
+    const senderClient = await connectClient(url, sender);
+    clients.push(senderClient);
+
+    const { body: req } = await request(app.getHttpServer())
+      .post('/connection-requests')
+      .set('Authorization', `Bearer ${sender}`)
+      .send({ recipientId })
+      .expect(201);
+
+    const declined = waitForEvent<{ requestId: string }>(senderClient, 'connection.request.declined');
+    await request(app.getHttpServer())
+      .post(`/connection-requests/${req.id}/decline`)
+      .set('Authorization', `Bearer ${recipient}`)
+      .expect(200);
+
+    await expect(declined).resolves.toMatchObject({ requestId: req.id });
+  });
+
+  it('tells the recipient live when a request is withdrawn', async () => {
+    const { recipientId, sender, recipient } = await createProfiledPair(app);
+    const recipientClient = await connectClient(url, recipient);
+    clients.push(recipientClient);
+
+    const { body: req } = await request(app.getHttpServer())
+      .post('/connection-requests')
+      .set('Authorization', `Bearer ${sender}`)
+      .send({ recipientId })
+      .expect(201);
+
+    const cancelled = waitForEvent<{ requestId: string }>(recipientClient, 'connection.request.cancelled');
+    await request(app.getHttpServer())
+      .post(`/connection-requests/${req.id}/withdraw`)
+      .set('Authorization', `Bearer ${sender}`)
+      .expect(200);
+
+    await expect(cancelled).resolves.toMatchObject({ requestId: req.id });
+  });
+
+  it('tells the other participant live when a connection is removed', async () => {
+    const { sender, recipient } = await createConnectedPair(app);
+    const recipientClient = await connectClient(url, recipient);
+    clients.push(recipientClient);
+
+    const { body: connections } = await request(app.getHttpServer())
+      .get('/connections')
+      .set('Authorization', `Bearer ${sender}`)
+      .expect(200);
+    const connectionId: string = connections[0].id;
+
+    const removed = waitForEvent<{ connectionId: string }>(recipientClient, 'connection.removed');
+    await request(app.getHttpServer())
+      .delete(`/connections/${connectionId}`)
+      .set('Authorization', `Bearer ${sender}`)
+      .expect(204);
+
+    await expect(removed).resolves.toMatchObject({ connectionId });
   });
 });

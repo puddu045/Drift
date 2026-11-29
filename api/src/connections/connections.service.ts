@@ -4,6 +4,8 @@ import { BlocksService } from '../blocks/blocks.service.js';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { RealtimeGateway } from '../realtime/realtime.gateway.js';
+import { REALTIME_EVENTS } from '../realtime/realtime-events.js';
 import { CreateRequest } from './connections.schemas.js';
 
 @Injectable()
@@ -13,6 +15,7 @@ export class ConnectionsService {
     private readonly blocks: BlocksService,
     private readonly notifications: NotificationsService,
     private readonly featureFlags: FeatureFlagsService,
+    private readonly realtime: RealtimeGateway,
   ) {}
 
   async sendRequest(senderId: string, data: CreateRequest) {
@@ -61,6 +64,12 @@ export class ConnectionsService {
 
     const request = await this.prisma.connectionRequest.create({
       data: { senderId, recipientId, introMessage },
+    });
+    this.realtime.emitToUser(recipientId, REALTIME_EVENTS.connectionRequestCreated, {
+      id: request.id,
+      senderId,
+      introMessage: introMessage ?? null,
+      createdAt: request.createdAt.toISOString(),
     });
     await this.notifications.create(recipientId, 'connection_request', { requestId: request.id, senderId });
     return request;
@@ -113,6 +122,20 @@ export class ConnectionsService {
       return { connection: newConnection, conversation: newConversation };
     });
 
+    // Both sides need to update at once (new Chats entry, pending-requests
+    // list) — each gets the connection from their own point of view.
+    this.realtime.emitToUser(request.senderId, REALTIME_EVENTS.connectionRequestAccepted, {
+      requestId,
+      connectionId: connection.id,
+      conversationId: conversation.id,
+      otherUserId: request.recipientId,
+    });
+    this.realtime.emitToUser(request.recipientId, REALTIME_EVENTS.connectionRequestAccepted, {
+      requestId,
+      connectionId: connection.id,
+      conversationId: conversation.id,
+      otherUserId: request.senderId,
+    });
     await this.notifications.create(request.senderId, 'connection_accepted', {
       connectionId: connection.id,
       conversationId: conversation.id,
@@ -127,6 +150,7 @@ export class ConnectionsService {
       where: { id: requestId },
       data: { status: 'declined', respondedAt: new Date() },
     });
+    this.realtime.emitToUser(request.senderId, REALTIME_EVENTS.connectionRequestDeclined, { requestId });
   }
 
   async withdrawRequest(userId: string, requestId: string) {
@@ -136,6 +160,7 @@ export class ConnectionsService {
       where: { id: requestId },
       data: { status: 'withdrawn', respondedAt: new Date() },
     });
+    this.realtime.emitToUser(request.recipientId, REALTIME_EVENTS.connectionRequestCancelled, { requestId });
   }
 
   async listConnections(userId: string) {
@@ -179,5 +204,7 @@ export class ConnectionsService {
       throw new ForbiddenException('Not your connection');
     }
     await this.prisma.connection.update({ where: { id: connectionId }, data: { removedAt: new Date() } });
+    const otherUserId = connection.userAId === userId ? connection.userBId : connection.userAId;
+    this.realtime.emitToUser(otherUserId, REALTIME_EVENTS.connectionRemoved, { connectionId });
   }
 }
