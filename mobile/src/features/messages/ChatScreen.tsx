@@ -13,6 +13,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable";
+import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 
 import { Avatar } from "@/components/Avatar";
 import { LanguagePickerModal } from "@/components/LanguagePickerModal";
@@ -672,6 +673,22 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
   );
 }
 
+// The library stacks this underneath the swipeable's own content, which
+// is mostly transparent outside the bubble itself (right- or left-
+// aligned, not full width) — rendering a plain, always-opaque icon here
+// let it show through that transparent space at all times, not just mid-
+// swipe. Driving its own opacity off `progress` (0 at rest, 1 once fully
+// open) is what actually keeps it hidden until the user drags it into
+// view, independent of whatever the content happens to cover.
+function ReplyActionIndicator({ progress }: { progress: SharedValue<number> }) {
+  const style = useAnimatedStyle(() => ({ opacity: Math.min(progress.value, 1) }));
+  return (
+    <Animated.View style={[styles.replyActionTarget, style]}>
+      <MaterialIcons name="reply" size={20} color={colors.textSecondary} />
+    </Animated.View>
+  );
+}
+
 function ReplyQuote({ replyTo, isMineBubble, viewerId, peerName }: {
   replyTo: Message["replyTo"];
   isMineBubble: boolean;
@@ -730,11 +747,7 @@ function MessageBubble({
       friction={2}
       leftThreshold={36}
       overshootLeft={false}
-      renderLeftActions={() => (
-        <View style={styles.replyActionTarget}>
-          <MaterialIcons name="reply" size={20} color={colors.textSecondary} />
-        </View>
-      )}
+      renderLeftActions={(progress) => <ReplyActionIndicator progress={progress} />}
       onSwipeableOpen={() => {
         onReply(message);
         // Closing from onSwipeableWillOpen (before the open animation has
