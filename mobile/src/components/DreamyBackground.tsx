@@ -10,6 +10,8 @@ type VariantConfig = {
   source: ImageSourcePropType;
   width: number;
   height: number;
+  /** Share vertical cropping between the top and bottom for this artwork. */
+  verticalCropBias?: number;
   /** Semi-transparent wash over the image, for a source that reads too
    * saturated/"punchy" next to the rest of the app's soft pastel palette. */
   overlayColor?: string;
@@ -19,7 +21,7 @@ const VARIANTS: Partial<Record<BackgroundVariant, VariantConfig>> = {
   evening: { source: require('../../assets/unwritten-twilight.jpg'), width: 941, height: 1672, overlayColor: 'rgba(255,247,244,0.67)' },
   haze: { source: require('../../assets/unwritten-meadow.jpg'), width: 1774, height: 887, overlayColor: 'rgba(255,250,247,0.86)' },
   overlook: { source: require('../../assets/unwritten-overlook.jpg'), width: 941, height: 1672, overlayColor: 'rgba(24,28,62,0.16)' },
-  twilight: { source: require('../../assets/destiny-twilight.webp'), width: 941, height: 1672, overlayColor: 'rgba(18,22,51,0.17)' },
+  twilight: { source: require('../../assets/destiny-twilight.webp'), width: 941, height: 1672, verticalCropBias: 0.4, overlayColor: 'rgba(18,22,51,0.17)' },
   day: { source: require('../../assets/drift-sky-day.webp'), width: 969, height: 1624 },
   sunset: {
     source: require('../../assets/drift-sunset.webp'),
@@ -41,8 +43,8 @@ const VARIANTS: Partial<Record<BackgroundVariant, VariantConfig>> = {
  * resizeMode="cover" centers its crop, which on a short/wide screen can crop
  * away the bottom of the image. This instead scales the image to always
  * fully cover the screen (same math as object-fit: cover) but anchors it to
- * the bottom, so only the top ever gets cropped and the bottom stays
- * visible on every screen shape.
+ * the bottom by default. Artwork with details near both edges can share the
+ * crop between the top and bottom.
  */
 export function DreamyBackground({ variant = 'day' }: { variant?: BackgroundVariant }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -66,7 +68,7 @@ export function DreamyBackground({ variant = 'day' }: { variant?: BackgroundVari
             resizeMode="stretch"
             style={{
               position: 'absolute',
-              bottom: 0,
+              bottom: (size.height - renderedHeight) * (config.verticalCropBias ?? 0),
               left: (size.width - renderedWidth) / 2,
               width: renderedWidth,
               height: renderedHeight,
