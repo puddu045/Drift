@@ -11,7 +11,7 @@ import { configureApp } from '../src/configure-app.js';
 // Forced, not `??=`: a real .env (pointing at a live Supabase project with
 // JWKS signing keys) would otherwise take precedence and these HS256 test
 // tokens would fail verification against a JWKS instead of a shared secret.
-process.env.DATABASE_URL = 'postgresql://drift:drift_dev_password@localhost:5432/drift_test';
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? 'postgresql://drift:drift_dev_password@localhost:5432/drift_test';
 process.env.SUPABASE_URL = 'http://localhost:9999';
 process.env.SUPABASE_JWT_SECRET = 'e2e-test-secret-not-for-production-use';
 // Empty, not deleted: dotenv only fills in *missing* keys, so an empty
@@ -224,52 +224,71 @@ describe('Destiny (e2e)', () => {
     await app.close();
   });
 
-  it("gives a user today's Destiny thought, then the same one again on a second call", async () => {
-    const author = signTestToken(randomUUID());
-    await request(app.getHttpServer())
-      .post('/thoughts')
-      .set('Authorization', `Bearer ${author}`)
-      .send({ text: 'A thought for someone else\'s Destiny.', mood: 'hopeful' })
-      .expect(201);
-
-    const viewer = signTestToken(randomUUID());
-    const first = await request(app.getHttpServer())
-      .get('/destiny/today')
-      .set('Authorization', `Bearer ${viewer}`)
-      .expect(200);
-    expect(first.body).toHaveProperty('id');
-
-    const second = await request(app.getHttpServer())
-      .get('/destiny/today')
-      .set('Authorization', `Bearer ${viewer}`)
-      .expect(200);
-    expect(second.body.id).toBe(first.body.id);
+  it('shares a daily prompt, deduplicates simultaneous answers and reveals identities only after mutual consent', async () => {
+    const ids = [randomUUID(), randomUUID(), randomUUID()];
+    const [alice, bob, outsider] = ids.map(id => signTestToken(id));
+    for (const [i, token] of [alice, bob].entries()) {
+      await request(app.getHttpServer()).patch('/profiles/me').set('Authorization', `Bearer ${token}`)
+        .send({ displayName: i ? 'Destiny Bob' : 'Destiny Alice', username: 'destiny' + ids[i].slice(0, 8) }).expect(200);
+    }
+    const getDaily = (token: string) => request(app.getHttpServer()).get('/destiny/today').set('Authorization', `Bearer ${token}`).expect(200);
+    const current = await getDaily(alice);
+    expect((await getDaily(bob)).body.question).toBe(current.body.question);
+    const day = current.body.day.slice(0, 10);
+    const submit = (token: string, answer: string) => request(app.getHttpServer()).post('/destiny/answers')
+      .set('Authorization', `Bearer ${token}`).send({ day, answer }).expect(201);
+    await Promise.all([submit(alice, 'Quiet mornings.'), submit(alice, 'A second attempt.'), submit(bob, 'Going for a walk.')]);
+    const { entry } = (await getDaily(alice)).body;
+    expect(entry).toMatchObject({ status: 'matched', profile: null, strangerAnswer: 'Going for a walk.' });
+    expect(JSON.stringify(entry)).not.toContain(ids[1]);
+    const url = '/destiny/encounters/' + entry.encounterId;
+    await request(app.getHttpServer()).get(url).expect(401);
+    await request(app.getHttpServer()).get(url).set('Authorization', `Bearer ${outsider}`).expect(404);
+    const decide = (token: string) => request(app.getHttpServer()).post(url + '/decision')
+      .set('Authorization', `Bearer ${token}`).send({ connect: true }).expect(201);
+    expect((await decide(alice)).body.profile).toBeNull();
+    expect((await getDaily(bob)).body.entry).toMatchObject({ status: 'matched', choseConnect: false, profile: null });
+    const accepted = (await decide(bob)).body;
+    expect(accepted.profile.id).toBe(ids[0]);
+    expect((await decide(bob)).body.profile.conversationId).toBe(accepted.profile.conversationId);
+    await request(app.getHttpServer()).get('/conversations/' + accepted.profile.conversationId + '/messages')
+      .set('Authorization', `Bearer ${alice}`).expect(200);
+    const prisma = app.get((await import('../src/prisma/prisma.service.js')).PrismaService);
+    expect(await prisma.destinyAnswer.count({ where: { userId: { in: ids } } })).toBe(2);
   });
 
-  it('never assigns a muted author\'s thought', async () => {
-    const mutedAuthorId = randomUUID();
-    const mutedAuthor = signTestToken(mutedAuthorId);
-    await request(app.getHttpServer())
-      .post('/thoughts')
-      .set('Authorization', `Bearer ${mutedAuthor}`)
-      .send({ text: 'Should never be this viewer\'s Destiny pick.', mood: 'curious' })
-      .expect(201);
-
-    const viewer = signTestToken(randomUUID());
-    await request(app.getHttpServer())
-      .post('/mutes')
-      .set('Authorization', `Bearer ${viewer}`)
-      .send({ userId: mutedAuthorId })
-      .expect(200);
-
-    // Not a strict guarantee against every other thought in the shared test
-    // DB, but confirms the call still succeeds with the muted author's pool
-    // excluded rather than erroring.
-    await request(app.getHttpServer())
-      .get('/destiny/today')
-      .set('Authorization', `Bearer ${viewer}`)
-      .expect(200);
+  it('matches an older eligible answer for a repeated question and excludes blocked, connected and expired candidates', async () => {
+    const prisma = app.get((await import('../src/prisma/prisma.service.js')).PrismaService);
+    const { DestinyService, utcDay, DAY_MS } = await import('../src/destiny/destiny.service.js');
+    const destiny = app.get(DestinyService);
+    const ids = Array.from({ length: 5 }, () => randomUUID());
+    const [viewer, eligible, blocked, connected, expired] = ids;
+    const today = utcDay(new Date());
+    const yesterday = new Date(+today - DAY_MS);
+    const question = await destiny.transaction(tx => destiny.question(tx, today));
+    const otherDay = await prisma.destinyDay.upsert({
+      where: { day: yesterday }, update: { questionId: question.questionId, text: question.text },
+      create: { day: yesterday, questionId: question.questionId, text: question.text },
+    });
+    await Promise.all(ids.map(id => prisma.user.create({ data: {
+      id, profile: { create: { displayName: 'Test user', username: id } },
+    } })));
+    await prisma.block.create({ data: { blockerId: blocked, blockedId: viewer } });
+    await prisma.connection.create({ data: { userAId: connected, userBId: viewer } });
+    await prisma.destinyAnswer.createMany({
+      data: [eligible, blocked, connected, expired].map((userId, index) => ({
+        userId, day: otherDay.day, text: 'Older answer ' + index,
+        expiresAt: new Date(Date.now() + (userId === expired ? -1 : DAY_MS)),
+      })),
+    });
+    const result = await destiny.submit(viewer, today, 'Today?s answer');
+    expect(result.entry).toMatchObject({ status: 'matched', strangerAnswer: 'Older answer 0' });
+    expect((await destiny.history(expired)).entries[0].status).toBe('expired');
+    const nextDay = await destiny.transaction(tx => destiny.question(tx, new Date(+today + DAY_MS)));
+    expect(nextDay.questionId).not.toBe(question.questionId);
+    await prisma.user.deleteMany({ where: { id: { in: ids } } });
   });
+
 });
 
 describe('Mutes (e2e)', () => {

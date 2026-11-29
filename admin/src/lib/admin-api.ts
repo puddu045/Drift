@@ -21,7 +21,7 @@ export function setUserStatus(userId: string, status: 'active' | 'suspended' | '
 export type AdminReport = {
   id: string;
   reporterId: string;
-  targetType: 'thought' | 'reply' | 'message' | 'profile' | 'underage_suspected';
+  targetType: 'thought' | 'reply' | 'message' | 'profile' | 'underage_suspected' | 'destiny_answer';
   thoughtId: string | null;
   replyId: string | null;
   messageId: string | null;

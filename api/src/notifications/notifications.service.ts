@@ -29,7 +29,7 @@ const PUSH_BODY: Record<NotificationType, string> = {
   connection_request: 'You have a new connection request.',
   connection_accepted: 'Your connection request was accepted.',
   message: 'You have a new message.',
-  destiny_ready: 'Your daily Destiny thought is ready.',
+  destiny_ready: 'Your daily Destiny question is ready.',
 };
 
 export type NotificationGroup = {
@@ -60,6 +60,16 @@ export class NotificationsService {
   /** Internal helper other services call — never exposed directly as a route. */
   async create(userId: string, type: NotificationType, payload: Prisma.InputJsonValue) {
     const notification = await this.prisma.notification.create({ data: { userId, type, payload } });
+    await this.publish({ id: notification.id, createdAt: notification.createdAt, userId, type, payload });
+  }
+
+  publishDestinyChange(userId: string, payload: Record<string, unknown>) {
+    this.realtime.emitToUser(userId, REALTIME_EVENTS.destinyChanged, payload);
+  }
+
+  async publish(notification: { userId: string; id: string; type: NotificationType; createdAt: Date; payload: Prisma.JsonValue | Prisma.InputJsonValue }) {
+    const { userId, type, payload } = notification;
+    if (type === 'destiny_ready') this.publishDestinyChange(userId, (payload ?? {}) as Record<string, unknown>);
     this.realtime.emitToUser(userId, REALTIME_EVENTS.notificationCreated, {
       id: notification.id,
       type,
@@ -75,7 +85,7 @@ export class NotificationsService {
     }
   }
 
-  private hasLiveDelivery(userId: string, type: NotificationType, payload: Prisma.InputJsonValue): boolean {
+  private hasLiveDelivery(userId: string, type: NotificationType, payload: Prisma.JsonValue | Prisma.InputJsonValue): boolean {
     const data = (payload ?? {}) as Record<string, unknown>;
     if (type === 'message' && typeof data.conversationId === 'string') {
       return this.realtime.isUserInConversation(data.conversationId, userId);
@@ -89,7 +99,7 @@ export class NotificationsService {
    * same as any other remote push. Never throws — a failed or slow push
    * should never break the action that triggered the notification.
    */
-  private async sendPushBestEffort(userId: string, type: NotificationType, data: Prisma.InputJsonValue) {
+  private async sendPushBestEffort(userId: string, type: NotificationType, data: Prisma.JsonValue | Prisma.InputJsonValue) {
     try {
       const tokens = await this.prisma.deviceToken.findMany({ where: { userId }, select: { token: true } });
       if (tokens.length === 0) return;
@@ -120,6 +130,7 @@ export class NotificationsService {
     if (type === 'message' && typeof data.conversationId === 'string') {
       return { type, conversationId: data.conversationId };
     }
+    if (type === 'destiny_ready' && typeof data.encounterId === 'string') return { type, encounterId: data.encounterId };
     return { type };
   }
 
@@ -132,11 +143,15 @@ export class NotificationsService {
   private async buildPushContent(
     recipientId: string,
     type: NotificationType,
-    payload: Prisma.InputJsonValue,
+    payload: Prisma.JsonValue | Prisma.InputJsonValue,
   ): Promise<{ title: string; body: string; collapseId?: string; tag?: string }> {
     const data = (payload ?? {}) as Record<string, unknown>;
     const fallback = { title: 'Unwritten', body: PUSH_BODY[type] };
 
+    if (type === 'destiny_ready') {
+      if (data.event === 'matched') return { ...fallback, body: 'Two paths have crossed in Destiny.' };
+      if (data.event === 'connected') return { ...fallback, body: 'You both chose to connect in Destiny.' };
+    }
     if (type === 'reaction' || type === 'reply') {
       const thoughtId = typeof data.thoughtId === 'string' ? data.thoughtId : undefined;
       const actorId = typeof data.actorId === 'string' ? data.actorId : undefined;

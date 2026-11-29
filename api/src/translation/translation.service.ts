@@ -29,7 +29,7 @@ function currentDayKey(): string {
   return new Date().toISOString().slice(0, 10); // 'YYYY-MM-DD', UTC
 }
 
-export type TranslatableContentType = 'thought' | 'reply' | 'profile_bio' | 'message';
+export type TranslatableContentType = 'thought' | 'reply' | 'profile_bio' | 'message' | 'destiny_question' | 'destiny_answer';
 
 const URL_ONLY_PATTERN = /^(https?:\/\/|www\.)\S+$/i;
 

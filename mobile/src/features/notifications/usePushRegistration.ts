@@ -1,4 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { useRouter } from 'expo-router';
+import type { NotificationResponse } from 'expo-notifications';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
@@ -22,13 +24,30 @@ import { registerDeviceToken } from '@/features/devices/api';
  * of landing in this function's catch block.
  */
 export function usePushRegistration(enabled: boolean) {
+  const router = useRouter();
+  const lastHandled = useRef<string | null>(null);
   useEffect(() => {
     if (!enabled || !Device.isDevice) return;
     let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
 
     const register = async () => {
       try {
         const Notifications = await import('expo-notifications');
+        if (cancelled) return;
+        const openDestiny = (response: NotificationResponse | null) => {
+          const notification = response?.notification.request;
+          const data = notification?.content.data;
+          if (cancelled || !notification || data?.type !== 'destiny_ready'
+            || lastHandled.current === notification.identifier) return;
+          lastHandled.current = notification.identifier;
+          const { encounterId } = data;
+          router.push({ pathname: '/(tabs)/destiny', params: typeof encounterId === 'string' ? { encounterId } : {} });
+          void Notifications.clearLastNotificationResponseAsync().catch(() => {});
+        };
+        const listener = Notifications.addNotificationResponseReceivedListener(openDestiny);
+        unsubscribe = () => listener.remove();
+        void Notifications.getLastNotificationResponseAsync().then(openDestiny).catch(() => {});
 
         Notifications.setNotificationHandler({
           handleNotification: async () => ({
@@ -69,6 +88,7 @@ export function usePushRegistration(enabled: boolean) {
     register();
     return () => {
       cancelled = true;
+      unsubscribe?.();
     };
-  }, [enabled]);
+  }, [enabled, router]);
 }

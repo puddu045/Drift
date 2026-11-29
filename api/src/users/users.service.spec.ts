@@ -23,6 +23,9 @@ describe('UsersService', () => {
     userPreferences: { findUnique: vi.fn() },
     userInterest: { findMany: vi.fn(), deleteMany: vi.fn(), createMany: vi.fn() },
     interest: { count: vi.fn() },
+    destinyEvent: { deleteMany: vi.fn() },
+    destinyAnswer: { deleteMany: vi.fn() },
+    $executeRaw: vi.fn(),
     deviceToken: { deleteMany: vi.fn() },
     $transaction: vi.fn(),
   };
@@ -195,7 +198,9 @@ describe('UsersService', () => {
 
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
       const ops = prisma.$transaction.mock.calls[0][0];
-      expect(ops).toHaveLength(3);
+      expect(ops).toHaveLength(6);
+      expect(prisma.destinyAnswer.deleteMany).toHaveBeenCalledWith({ where: { userId: 'u1' } });
+      expect(prisma.destinyEvent.deleteMany).toHaveBeenCalledWith({ where: { userId: 'u1' } });
       expect(prisma.user.update).toHaveBeenCalledWith({
         where: { id: 'u1' },
         data: { status: 'deleted', deletedAt: expect.any(Date) },

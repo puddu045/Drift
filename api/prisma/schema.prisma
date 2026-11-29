@@ -66,6 +66,7 @@ enum NotificationType {
 }
 
 enum ReportTargetType {
+  destiny_answer
   thought
   reply
   profile
@@ -126,6 +127,8 @@ model User {
   reportsAssigned   Report[]           @relation("ReportsAssigned")
   moderationActions ModerationAction[] @relation("ModerationActionsTaken")
 
+  destinyAnswers DestinyAnswer[]
+  destinyEvents DestinyEvent[]
   destinyAssignments DestinyAssignment[]
   auditLogs          AuditLog[]
 
@@ -174,6 +177,7 @@ model UserPreferences {
   notifyConnectionRequests  Boolean @default(true)
   notifyConnectionAccepted  Boolean @default(true)
   notifyMessages            Boolean @default(true)
+  destinyReminderDay DateTime? @db.Date
   notifyDestiny             Boolean @default(true)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -394,6 +398,8 @@ model Mute {
 }
 
 model Report {
+  destinyAnswerId String? @db.Uuid
+  destinyAnswer DestinyAnswer? @relation(fields: [destinyAnswerId], references: [id], onDelete: SetNull)
   id              String           @id @default(uuid()) @db.Uuid
   reporterId      String           @db.Uuid
   targetType      ReportTargetType
@@ -528,4 +534,78 @@ model TranslationQuota {
   @@unique([userId, contentType, contentId, day])
   @@index([userId, day])
   @@map("translation_quota")
+}
+
+model DestinyQuestion {
+  id String @id @default(uuid()) @db.Uuid
+  text String
+  category String
+  enabled Boolean @default(true)
+  days DestinyDay[]
+  @@map("destiny_questions")
+}
+
+model DestinyDay {
+  day DateTime @id @db.Date
+  questionId String @db.Uuid
+  text String
+  question DestinyQuestion @relation(fields: [questionId], references: [id])
+  answers DestinyAnswer[]
+  @@index([questionId, day])
+  @@map("destiny_days")
+}
+
+model DestinySchedule {
+  day DateTime @id @db.Date
+  questionId String @db.Uuid
+  @@map("destiny_schedule")
+}
+
+model DestinySettings {
+  id Int @id @default(1)
+  enabled Boolean @default(true)
+  expiryDays Int @default(7)
+  @@map("destiny_settings")
+}
+
+model DestinyAnswer {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  day DateTime @db.Date
+  text String
+  expiresAt DateTime
+  encounterId String? @db.Uuid
+  slot Int?
+  decision Boolean?
+  hiddenAt DateTime?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  daily DestinyDay @relation(fields: [day], references: [day])
+  encounter DestinyEncounter? @relation(fields: [encounterId], references: [id], onDelete: Cascade)
+  reports Report[]
+  @@unique([userId, day])
+  @@unique([encounterId, slot])
+  @@index([encounterId, expiresAt, day])
+  @@map("destiny_answers")
+}
+
+model DestinyEncounter {
+  id String @id @default(uuid()) @db.Uuid
+  createdAt DateTime @default(now())
+  closedAt DateTime?
+  connectionId String? @db.Uuid
+  answers DestinyAnswer[]
+  outbox DestinyEvent[]
+  @@map("destiny_encounters")
+}
+
+model DestinyEvent {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  encounterId String? @db.Uuid
+  event String
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  encounter DestinyEncounter? @relation(fields: [encounterId], references: [id], onDelete: Cascade)
+  @@index([createdAt])
+  @@map("destiny_events")
 }

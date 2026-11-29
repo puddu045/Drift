@@ -1,211 +1,304 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, useWindowDimensions, ScrollView, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons, MaterialIcons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, AppState, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useFonts, PlayfairDisplay_400Regular_Italic } from '@expo-google-fonts/playfair-display';
-
 import { Avatar } from '@/components/Avatar';
-import { LanguagePickerModal } from '@/components/LanguagePickerModal';
-import { MoodTag } from '@/components/MoodTag';
+import { Button } from '@/components/Button';
 import { ScreenContainer } from '@/components/ScreenContainer';
-import { useTranslation } from '@/i18n';
-import { translateThought } from '@/features/thoughts/api';
-import { ApiError } from '@/lib/api';
 import { useSession } from '@/features/auth/SessionProvider';
-import { ThoughtDetailOverlay } from '@/features/universe/ThoughtDetailOverlay';
-import { useTranslatable } from '@/lib/useTranslatable';
-import { colors, spacing, typography } from '@/theme';
+import { preloadInbox } from '@/features/connections/preload';
+import { REALTIME_EVENTS } from '@/features/realtime/events';
+import { updatePreferences } from '@/features/profile/api';
+import { onReconnect, onRealtimeEvent } from '@/features/realtime/socket';
+import { REPORT_REASONS } from '@/features/thoughts/reportReasons';
+import { useReducedMotion } from '@/features/universe/useReducedMotion';
+import { spacing } from '@/theme';
+import { DailyDestiny, decideEncounter, DestinyField, Encounter, getDestinyHistory, getEncounter, reportEncounter, submitDestiny, translateDestiny } from './api';
+import { cachedDestiny, cacheDestiny, preloadDestiny } from './preload';
 
-import { cachedDestiny, preloadDestiny } from './preload';
+function Stars() {
+  const reduced = useReducedMotion();
+  const [shimmer] = useState(() => new Animated.Value(0.55));
+  useEffect(() => {
+    if (reduced) return;
+    const animation = Animated.loop(Animated.sequence([
+      Animated.timing(shimmer, { toValue: 1, duration: 1800, useNativeDriver: true }),
+      Animated.timing(shimmer, { toValue: 0.55, duration: 1800, useNativeDriver: true }),
+    ]));
+    animation.start();
+    return () => animation.stop();
+  }, [reduced, shimmer]);
+  return <View style={styles.stars} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <Text style={styles.star}>✧</Text>
+    <Animated.View style={[styles.thread, { opacity: shimmer }]} />
+    <Animated.Text style={[styles.star, { opacity: shimmer }]}>✦</Animated.Text>
+  </View>;
+}
+
+const statusCopy: Record<Encounter['status'], string> = {
+  waiting: 'Your answer is out there. Destiny is finding someone to share it with.',
+  matched: 'Two paths have crossed.',
+  connected: 'You both chose to connect.',
+  completed: 'Every encounter leaves something behind. A new question awaits tomorrow.',
+  expired: 'The matching window has ended. You can take part in a new daily question.',
+};
 
 export function DestinyScreen() {
-  const { height } = useWindowDimensions();
-  const quoteSize = Math.max(20, Math.min(29, Math.round(height / 30)));
-  useFonts({ PlayfairDisplay_400Regular_Italic });
-  const { t } = useTranslation();
-
   const userId = useSession().session?.user.id;
-  const [preview, setPreview] = useState(() => userId ? cachedDestiny(userId) : undefined);
-  const { thought, author } = preview ?? {};
-  const [error, setError] = useState<string | null>(null);
-  // 'choosing': the "Let it drift" / "Reply" choice. 'drifted': its terminal
-  // state. Reply itself opens the same ThoughtDetailOverlay used everywhere
-  // else (see showReply below) rather than its own inline reply UI.
-  const [stage, setStage] = useState<'choosing' | 'drifted'>('choosing');
-  const [showReply, setShowReply] = useState(false);
-  const translation = useTranslatable(() =>
-    thought ? translateThought(thought.id) : Promise.reject(new Error('No thought yet')),
-  );
+  const router = useRouter();
+  const params = useLocalSearchParams<{ encounterId?: string }>();
+  const [fonts] = useFonts({ PlayfairDisplay_400Regular_Italic });
+  const [today, setToday] = useState(() => userId ? cachedDestiny(userId) : undefined);
+  const [input, setInput] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [history, setHistory] = useState<Encounter[] | null>(null);
+  const [nextBefore, setNextBefore] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Encounter | null>(null);
+  const [reportKey, setReportKey] = useState<string>();
+  const [reportedKey, setReportedKey] = useState<string>();
+  type Translations = Partial<Record<DestinyField, string>>;
+  const [translationState, setTranslationState] = useState<{ key?: string; values: Translations }>({ values: {} });
+  const [now, setNow] = useState(() => Date.now());
+  const version = useRef(0);
+  const activeEntry = selected ?? today?.entry;
+  const entry = activeEntry?.status === 'waiting' && Date.parse(activeEntry.expiresAt) <= now
+    ? { ...activeEntry, status: 'expired' as const } : activeEntry;
+
+  const entryKey = entry?.encounterId ?? entry?.day ?? today?.day;
+  const reporting = !!entryKey && entryKey === reportKey;
+  const reported = !!entryKey && entryKey === reportedKey;
+  const translations = translationState.key === entryKey ? translationState.values : {};
+  function showTranslation(field: DestinyField, text?: string) {
+    setTranslationState(previous => ({
+      key: entryKey, values: { ...(previous.key === entryKey ? previous.values : {}), [field]: text },
+    }));
+  }
+  const nextAt = today ? Date.parse(today.nextQuestionAt) : 0;
+
+  const refresh = useCallback((force = false) => {
+    if (!userId) return;
+    const request = ++version.current;
+    void preloadDestiny(userId, force).then(value => {
+      if (version.current === request) { setToday(value); setError(''); }
+    }).catch(err => {
+      if (version.current === request) setError(err instanceof Error ? err.message : 'Could not load Destiny.');
+    });
+  }, [userId]);
+
+  useEffect(() => onReconnect(() => refresh(true)), [refresh]);
+
+  useFocusEffect(useCallback(() => {
+    refresh();
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    const appState = AppState.addEventListener('change', state => {
+      if (state === 'active') { setNow(Date.now()); refresh(true); }
+    });
+    return () => { clearInterval(timer); appState.remove(); };
+  }, [refresh]));
+
+  useEffect(() => {
+    if (!nextAt) return;
+    const timer = setTimeout(() => refresh(true), Math.max(0, nextAt - Date.now()) + 100);
+    return () => clearTimeout(timer);
+  }, [nextAt, refresh]);
 
   useEffect(() => {
     if (!userId) return;
+    return onRealtimeEvent<{ encounterId?: string; event?: string }>(REALTIME_EVENTS.destinyChanged, event => {
+      refresh(true);
+      if (event.event === 'connected') void preloadInbox(userId, true).catch(() => {});
+      if (event.encounterId) {
+        void getEncounter(event.encounterId).then(value => {
+          setSelected(current => current?.day === value.day ? value : current);
+          setHistory(current => current?.map(item => item.day === value.day ? value : item) ?? null);
+        }).catch(() => {});
+      }
+    });
+  }, [userId, refresh]);
+
+  useFocusEffect(useCallback(() => {
+    const id = params.encounterId;
+    if (!id) return;
     let active = true;
-    preloadDestiny(userId).then(result => {
-      if (active) setPreview(result);
-    }).catch((err: unknown) => {
-      if (active) setError(err instanceof ApiError ? err.message : t('destiny.noneAvailable'));
+    void getEncounter(id).then(value => {
+      if (active) { setSelected(value); router.setParams({ encounterId: undefined }); }
+    }).catch(() => {
+      if (active) { setError('This encounter is unavailable.'); router.setParams({ encounterId: undefined }); }
     });
     return () => { active = false; };
-  }, [userId]);
+  }, [params.encounterId, router]));
 
+  async function act(action: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try { await action(); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Try again in a moment.'); }
+    finally { setBusy(false); }
+  }
+
+  function applyToday(value: DailyDestiny) {
+    version.current++;
+    if (userId) cacheDestiny(userId, value);
+    setToday(value);
+  }
+
+  function loadHistory(before?: string) {
+    return act(async () => {
+      const result = await getDestinyHistory(before);
+      setHistory(items => before ? [...(items ?? []), ...result.entries] : result.entries);
+      setNextBefore(result.nextBefore);
+    });
+  }
+
+  function translate(field: DestinyField, id?: string) {
+    if (translations[field]) {
+      showTranslation(field);
+    } else {
+      void act(async () => {
+        const result = await translateDestiny(field, id);
+        showTranslation(field, result.translatedText);
+      });
+    }
+  }
+
+  const quote = fonts ? styles.serif : undefined;
+  const seconds = Math.max(0, Math.ceil((nextAt - now) / 1000));
+  const countdown = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map(value => String(value).padStart(2, '0')).join(':');
+  const browsing = history !== null && !selected;
   return (
     <ScreenContainer floatingTabBar background="twilight">
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-        {!thought && !error && <ActivityIndicator color={colors.accent} />}
-        {error && <Text style={styles.error}>{error}</Text>}
-        {thought && (
-          <View style={styles.card}>
-            <MoodTag mood={thought.mood} />
-            <Text style={[styles.text, { fontSize: quoteSize, lineHeight: Math.round(quoteSize * 1.34) }]}>&ldquo;{translation.text ?? thought.text}&rdquo;</Text>
-            <Pressable style={styles.translateRow} onPress={translation.toggle} disabled={translation.loading}>
-              <Text style={styles.translateLink}>
-                {translation.loading
-                  ? t('common.translating')
-                  : translation.showingTranslation
-                    ? t('common.showOriginal')
-                    : t('common.translate')}
-              </Text>
-              <MaterialIcons name="translate" size={14} color="white" />
-            </Pressable>
-            {translation.error && <Text style={styles.error}>{translation.error}</Text>}
-
-            {stage === 'drifted' && <Text style={styles.outcome}>{t('destiny.drifted')}</Text>}
+        <View style={styles.toolbar}>
+          {selected || browsing ? <Pressable accessibilityRole="button" accessibilityLabel="Back" style={styles.icon}
+            onPress={() => selected ? setSelected(null) : setHistory(null)}>
+            <Ionicons name="chevron-back" color="white" size={23} />
+          </Pressable> : <Pressable accessibilityRole="button" accessibilityLabel="Encounter history" style={styles.icon}
+            onPress={() => void loadHistory()}>
+            <Ionicons name="time-outline" color="white" size={23} />
+          </Pressable>}
+        </View>
+        {!browsing && <Stars />}
+        <Text style={[styles.title, quote]}>{browsing ? 'Encounter history' : 'Two Strangers, One Question'}</Text>
+        {!browsing && !selected && <Text style={styles.heading}>Somewhere in this world, someone is waiting to cross your path.</Text>}
+        {!browsing && !selected && <Text style={styles.muted}>One encounter. Every day. Endless possibilities.</Text>}
+        {!!error && <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
+        {browsing && <>
+          {today && <View style={styles.profile}>
+            <Text style={[styles.text, { flex: 1 }]}>Daily question reminders</Text>
+            <Switch accessibilityLabel="Daily question reminders" value={today.notifyDestiny} disabled={busy}
+              onValueChange={notifyDestiny => void act(async () => {
+                await updatePreferences({ notifyDestiny });
+                applyToday({ ...today, notifyDestiny });
+              })} />
+          </View>}
+          {!history.length && <Text style={styles.muted}>Your encounters will appear here.</Text>}
+          {history.map(item => <Pressable key={item.day} accessibilityRole="button" style={styles.glass} onPress={() => {
+            if (item.encounterId) void act(async () => setSelected(await getEncounter(item.encounterId!)));
+            else setSelected(item);
+          }}>
+            <Text style={styles.muted}>{new Date(item.day).toLocaleDateString(undefined, { timeZone: 'UTC' })} · {item.status}</Text>
+            <Text style={styles.text}>{item.question}</Text>
+          </Pressable>)}
+          {!!nextBefore && <Button label="Load more" variant="secondary" disabled={busy} onPress={() => void loadHistory(nextBefore)} />}
+        </>}
+        {!browsing && !entry && !today && !error && <ActivityIndicator color="white" />}
+        {!browsing && !entry && !today && !!error && <Button label="Try again" variant="secondary" onPress={() => refresh(true)} />}
+        {!browsing && !entry && today && <>
+          <View style={styles.glass}>
+            <Text style={styles.muted}>Today&apos;s Question</Text>
+            <Text style={[styles.question, quote]}>{translations.question ?? today.question}</Text>
+            <Text style={styles.link} accessibilityRole="button" onPress={() => translate('question')}>{translations.question ? 'Show original' : 'Translate'}</Text>
+            {today.acceptingAnswers && <>
+              <TextInput value={input} onChangeText={setInput} multiline maxLength={250} style={styles.input}
+                accessibilityLabel="Your answer" placeholder="Write your answer…" placeholderTextColor="#E4DDED" />
+              <Text style={styles.counter}>{input.length} / 250</Text>
+            </>}
           </View>
-        )}
-
-        {thought && stage === 'choosing' && (
-          <View style={styles.choiceRow}>
-            <Pressable style={styles.driftButton} onPress={() => setStage('drifted')}>
-              <Ionicons name="shuffle-outline" size={16} color="white" />
-              <Text style={styles.driftLabel}>{t('destiny.letItDrift')}</Text>
-            </Pressable>
-            <Pressable onPress={() => setShowReply(true)} style={styles.replyButtonWrapper}>
-              <LinearGradient
-                colors={['rgba(255,255,255,0.24)', 'rgba(255,255,255,0.12)']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.replyButton}
-              >
-                <Ionicons name="heart-outline" size={16} color="white" />
-                <Text style={styles.replyLabel}>{t('destiny.reply')}</Text>
-              </LinearGradient>
-            </Pressable>
+          {today.acceptingAnswers ? <>
+            <Button label="Let destiny decide ✧" variant="secondary" disabled={busy || !input.trim()}
+              onPress={() => void act(async () => { applyToday(await submitDestiny(today.day, input.trim())); setInput(''); })} />
+            <Text style={styles.muted}>Your answers are revealed when you are matched.</Text>
+          </> : <Text style={styles.muted}>Destiny participation is paused today.</Text>}
+        </>}
+        {!browsing && entry && <>
+          <Text accessibilityLiveRegion="polite" style={styles.heading}>{statusCopy[entry.status]}</Text>
+          <View style={styles.glass}>
+            <Text style={[styles.question, quote]}>{translations.question ?? entry.question}</Text>
+            {!!entry.encounterId && <Text style={styles.link} accessibilityRole="button"
+              onPress={() => translate('question', entry.encounterId!)}>{translations.question ? 'Show original' : 'Translate question'}</Text>}
+            <Text style={styles.section}>Your answer</Text>
+            <Text style={styles.text}>{translations.own ?? entry.answer}</Text>
+            {!!entry.encounterId && !!entry.strangerAnswer && <>
+              <Text style={styles.link} accessibilityRole="button" onPress={() => translate('own', entry.encounterId!)}>{translations.own ? 'Show original' : 'Translate your answer'}</Text>
+              <View style={styles.stranger}>
+                <Text style={styles.section}>Their answer</Text>
+                <Text style={styles.text}>{translations.stranger ?? entry.strangerAnswer}</Text>
+                <Text style={styles.link} accessibilityRole="button" onPress={() => translate('stranger', entry.encounterId!)}>{translations.stranger ? 'Show original' : 'Translate their answer'}</Text>
+              </View>
+            </>}
           </View>
-        )}
+          {entry.status === 'matched' && !!entry.encounterId && <>
+            {entry.choseConnect ? <Text style={styles.muted}>Your choice stays private while they decide.</Text> :
+              <View style={styles.actions}>
+                {[true, false].map(connect => <Button key={String(connect)} label={connect ? "I'd like to connect" : 'Let it go'}
+                  variant={connect ? 'secondary' : 'brand'} disabled={busy} style={styles.action}
+                  onPress={() => void act(async () => {
+                    const value = await decideEncounter(entry.encounterId!, connect);
+                    if (selected) setSelected(value);
+                    if (today?.entry?.day === value.day) applyToday({ ...today, entry: value });
+                    setHistory(items => items?.map(item => item.day === value.day ? value : item) ?? null);
+                    if (value.status === 'connected' && userId) void preloadInbox(userId, true).catch(() => {});
+                  })} />)}
+              </View>}
+          </>}
+          {entry.profile && <View style={styles.glass}>
+            <Pressable style={styles.profile} accessibilityRole="button" onPress={() =>
+              router.push({ pathname: '/profiles/[userId]', params: { userId: entry.profile!.id } })}>
+              <Avatar size={40} name={entry.profile.name} photoUrl={entry.profile.photoUrl} />
+              <Text style={styles.text}>{entry.profile.name}</Text>
+            </Pressable>
+            {!!entry.profile.conversationId && <Button label="Open chat" variant="secondary" onPress={() => router.push({
+              pathname: '/(tabs)/connections/[conversationId]', params: { conversationId: entry.profile!.conversationId! },
+            })} />}
+          </View>}
+          {!!entry.encounterId && !!entry.strangerAnswer && (reported ? <Text style={styles.muted}>Report submitted.</Text> :
+            reporting ? <View style={styles.actions}>{REPORT_REASONS.map(reason => <Button key={reason}
+              label={reason} variant="brand" disabled={busy} onPress={() => void act(async () => {
+                await reportEncounter(entry.encounterId!, reason); setReportedKey(entryKey); setReportKey(undefined);
+              })} />)}</View> : <Text style={styles.link} accessibilityRole="button" onPress={() => setReportKey(entryKey)}>Report answer</Text>)}
+          {!!nextAt && <Text style={styles.muted}>Next question in {countdown}</Text>}
+        </>}
+        {busy && <ActivityIndicator color="white" />}
       </ScrollView>
-      {thought && <View style={styles.byline}>
-        <Avatar name={author?.displayName} photoUrl={author?.photoUrl} />
-        <Text style={{ color: 'white', fontWeight: '600' }}>{author?.displayName ?? t('common.anonymous')}</Text>
-      </View>}
-
-      {translation.needsLanguage && (
-        <LanguagePickerModal
-          selected={null}
-          onCancel={translation.dismissLanguagePrompt}
-          onSelect={translation.onLanguageChosen}
-        />
-      )}
-
-      {showReply && thought && (
-        <ThoughtDetailOverlay
-          thought={thought}
-          autoFocusReply
-          initialShowTranslation={translation.showingTranslation}
-          onClose={() => setShowReply(false)}
-          onDeleted={() => setShowReply(false)}
-        />
-      )}
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  byline: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 24, paddingBottom: 12 },
-  content: {
-    flexGrow: 1,
-    paddingHorizontal: spacing.lg,
-    justifyContent: 'center',
-  },
-  card: { width: '90%', maxWidth: 420, alignSelf: 'center', alignItems: 'center', gap: 10, paddingHorizontal: spacing.md },
-  text: {
-    fontFamily: 'PlayfairDisplay_400Regular_Italic',
-
-    color: 'white',
-
-    textAlign: 'center',
-    paddingVertical: spacing.md,
-  },
-  error: {
-    fontFamily: typography.fontFamily,
-    fontSize: typography.size.sm,
-    color: colors.danger,
-    textAlign: 'center',
-  },
-  outcome: {
-    fontFamily: typography.fontFamily,
-    fontSize: typography.size.sm,
-    color: 'white',
-  },
-  translateRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  translateLink: {
-    fontFamily: typography.fontFamily,
-    fontSize: typography.size.xs,
-    fontWeight: typography.weight.semibold,
-    color: 'white',
-  },
-  choiceRow: {
-    alignSelf: 'center', width: '84%', maxWidth: 320,
-    flexDirection: 'row',
-    gap: spacing.md,
-    marginTop: spacing.md,
-  },
-  driftButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flex: 1,
-    minHeight: 44,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.8)',
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
-    justifyContent: 'center',
-  },
-  driftLabel: {
-    flexShrink: 1,
-    fontFamily: typography.fontFamily,
-    fontSize: typography.size.sm,
-    fontWeight: typography.weight.semibold,
-    color: 'white',
-    textAlign: 'center',
-  },
-  replyButtonWrapper: {
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.65)',
-    flex: 1,
-    borderRadius: 22,
-    overflow: 'hidden',
-  },
-  replyButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    minHeight: 44,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  replyLabel: {
-    flexShrink: 1,
-    fontFamily: typography.fontFamily,
-    fontSize: typography.size.sm,
-    fontWeight: typography.weight.semibold,
-    color: 'white',
-    textAlign: 'center',
-  },
+  content: { width: '100%', maxWidth: 540, alignSelf: 'center', paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: 14 },
+  toolbar: { height: 46, alignItems: 'flex-start' },
+  icon: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+  stars: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4 },
+  star: { color: '#FFF4DE', fontSize: 31, textShadowColor: '#FFE3A9', textShadowRadius: 12 },
+  thread: { width: 55, height: 1, backgroundColor: '#F5DECB', transform: [{ rotate: '-8deg' }] },
+  title: { color: '#FFF9F4', fontSize: 26, textAlign: 'center' },
+  serif: { fontFamily: 'PlayfairDisplay_400Regular_Italic' },
+  heading: { color: '#FFF9F4', fontWeight: '600', fontSize: 17, lineHeight: 24, textAlign: 'center' },
+  muted: { color: '#FAEAF3', fontSize: 13, textAlign: 'center' },
+  error: { color: '#FFDDE4', textAlign: 'center' },
+  text: { color: '#FFF9F4', fontSize: 16, lineHeight: 23 },
+  link: { color: '#FFF4E7', textAlign: 'center', textDecorationLine: 'underline', paddingVertical: 5 },
+  question: { color: '#FFF9F4', textAlign: 'center', fontSize: 22, lineHeight: 30 },
+  glass: { borderRadius: 24, backgroundColor: 'rgba(27,21,54,0.55)', borderColor: 'rgba(255,255,255,0.34)', borderWidth: 1, padding: 16, gap: 9 },
+  input: { minHeight: 96, color: 'white', padding: 12, textAlignVertical: 'top', borderRadius: 14, backgroundColor: 'rgba(16,11,40,0.38)', fontSize: 16 },
+  counter: { alignSelf: 'flex-end', color: '#F3E9F3', fontSize: 12 },
+  section: { color: '#FCE0C8', fontWeight: '700' },
+  stranger: { backgroundColor: 'rgba(255,239,226,0.14)', padding: 12, borderRadius: 14, gap: 6 },
+  profile: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  action: { flexGrow: 1 },
 });

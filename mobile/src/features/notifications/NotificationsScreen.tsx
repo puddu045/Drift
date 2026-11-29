@@ -42,7 +42,9 @@ function labelFor(item: Notification): string {
     return "You have a new connection request";
   if (item.type === "connection_accepted")
     return "Your connection request was accepted";
-  return "Your daily Destiny thought is ready";
+  if (item.payload.event === "matched") return "Two paths have crossed in Destiny";
+  if (item.payload.event === "connected") return "You both chose to connect in Destiny";
+  return "Your daily Destiny question is ready";
 }
 
 const icons: Record<Notification["type"], keyof typeof Ionicons.glyphMap> = {
@@ -141,7 +143,8 @@ export function NotificationsScreen() {
       return;
     }
     if (item.type === "destiny_ready") {
-      router.push("/(tabs)/destiny");
+      const encounterId = item.payload.encounterId;
+      router.push({ pathname: "/(tabs)/destiny", params: typeof encounterId === "string" ? { encounterId } : {} });
     }
   };
 

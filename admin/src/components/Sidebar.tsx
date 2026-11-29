@@ -10,6 +10,7 @@ const LINKS = [
   { href: '/users', label: 'Users' },
   { href: '/reports', label: 'Reports & Safety' },
   { href: '/support', label: 'Support' },
+  { href: '/destiny', label: 'Destiny' },
   { href: '/analytics', label: 'Analytics' },
   { href: '/feature-flags', label: 'Feature Flags' },
   { href: '/audit-log', label: 'Audit Log' },

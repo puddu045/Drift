@@ -67,6 +67,20 @@ export class AdminReportsService {
       where: { id: reportId },
       select: { id: true, message: { select: { id: true, text: true, senderId: true, deletedAt: true } } },
     });
+    if (!report?.message) {
+      const destiny = await this.prisma.report.findUnique({
+        where: { id: reportId, targetType: 'destiny_answer' },
+        select: { destinyAnswer: { select: { id: true, text: true, userId: true, hiddenAt: true } } },
+      });
+      if (destiny?.destinyAnswer) {
+        const answer = destiny.destinyAnswer;
+        await this.prisma.auditLog.create({ data: {
+          actorId: adminId, action: 'report.destiny_evidence_viewed', targetType: 'destiny_answer',
+          targetId: answer.id, metadata: { reportId, reason },
+        } });
+        return { id: answer.id, text: answer.text, senderId: answer.userId, deletedAt: answer.hiddenAt };
+      }
+    }
     if (!report?.message) throw new NotFoundException('Report has no associated message');
 
     await this.prisma.auditLog.create({
@@ -114,14 +128,15 @@ export class AdminReportsService {
     thought: { authorId: string } | null;
     reply: { authorId: string } | null;
     message: { senderId: string } | null;
+    destinyAnswer?: { userId: string } | null;
   }) {
-    return report.reportedUserId ?? report.thought?.authorId ?? report.reply?.authorId ?? report.message?.senderId ?? null;
+    return report.reportedUserId ?? report.thought?.authorId ?? report.reply?.authorId ?? report.message?.senderId ?? report.destinyAnswer?.userId ?? null;
   }
 
   async resolve(adminId: string, reportId: string, data: ResolveReport) {
     const report = await this.prisma.report.findUnique({
       where: { id: reportId },
-      include: { thought: true, reply: true, message: true },
+      include: { thought: true, reply: true, message: true, destinyAnswer: { select: { id: true, userId: true, hiddenAt: true } } },
     });
     if (!report) throw new NotFoundException('Report not found');
 
@@ -136,6 +151,9 @@ export class AdminReportsService {
     ];
 
     if (data.action === 'content_removed') {
+      if (report.destinyAnswer && !report.destinyAnswer.hiddenAt) {
+        operations.push(this.prisma.destinyAnswer.update({ where: { id: report.destinyAnswer.id }, data: { hiddenAt: new Date() } }));
+      }
       if (report.thought && !report.thought.deletedAt) {
         operations.push(this.prisma.thought.update({ where: { id: report.thought.id }, data: { deletedAt: new Date() } }));
       }

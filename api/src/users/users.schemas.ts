@@ -26,6 +26,7 @@ export const usernameParamSchema = z.string().trim().min(1);
 export const updatePreferencesSchema = z.object({
   showIdentityOnContent: z.boolean().optional(),
   showCountry: z.boolean().optional(),
+  notifyDestiny: z.boolean().optional(),
   showActivity: z.boolean().optional(),
   discoverable: z.boolean().optional(),
   allowConnectionRequests: z.boolean().optional(),

@@ -69,6 +69,7 @@ export type UpdatePreferencesInput = {
   showActivity?: boolean;
   discoverable?: boolean;
   allowConnectionRequests?: boolean;
+  notifyDestiny?: boolean;
   /** A language code (e.g. "en", "pt") to translate thoughts, replies and
    * bios into, or null to turn translation off. */
   preferredLanguage?: string | null;

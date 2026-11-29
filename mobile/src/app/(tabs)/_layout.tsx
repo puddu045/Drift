@@ -97,7 +97,7 @@ export default function TabLayout() {
         />
         <Tabs.Screen
           name="destiny"
-          options={{ title: t('tabs.destiny'), tabBarIcon: tabIcon('star-outline', 'star') }}
+          options={{ title: t('tabs.destiny'), tabBarHideOnKeyboard: true, tabBarIcon: tabIcon('star-outline', 'star') }}
         />
         <Tabs.Screen
           name="my-space"

@@ -1,3 +1,6 @@
+import { DestinyModule } from '../destiny/destiny.module.js';
+import { AdminDestinyController } from './admin-destiny.controller.js';
+import { AdminDestinyService } from './admin-destiny.service.js';
 import { Module } from '@nestjs/common';
 import { AuthorizationModule } from '@nestjs/authorization';
 
@@ -25,8 +28,9 @@ import { SupabaseAdminService } from './supabase-admin.service.js';
 // @UseGuards(AuthorizationGuard) on just the admin controllers above keeps
 // every other route's behavior untouched.
 @Module({
-  imports: [AuthorizationModule.forRoot({ globalGuard: false })],
+  imports: [DestinyModule, AuthorizationModule.forRoot({ globalGuard: false })],
   controllers: [
+    AdminDestinyController,
     AdminUsersController,
     AdminReportsController,
     AdminAuditLogController,
@@ -36,6 +40,7 @@ import { SupabaseAdminService } from './supabase-admin.service.js';
     AdminAnalyticsController,
   ],
   providers: [
+    AdminDestinyService,
     AdminPolicy,
     AdminUsersService,
     AdminReportsService,
