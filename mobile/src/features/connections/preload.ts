@@ -121,10 +121,10 @@ export function clearBadge(userId: string, conversationId: string): void {
  * fired alongside this, as the source of truth) or the next incoming
  * event to refresh it — otherwise the bell badge it backs can outlive the
  * screen that's showing the item as already read. */
-export function markNotificationRead(userId: string, notificationId: string): void {
+export function markNotificationRead(userId: string, notificationIds: string[]): void {
   patchInbox(userId, inbox => ({
     ...inbox,
-    notifications: inbox.notifications.map(n => (n.id === notificationId ? { ...n, readAt: new Date().toISOString() } : n)),
+    notifications: inbox.notifications.map(n => (notificationIds.includes(n.id) ? { ...n, readAt: new Date().toISOString() } : n)),
   }));
 }
 
