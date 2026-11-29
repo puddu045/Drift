@@ -116,6 +116,18 @@ export function clearBadge(userId: string, conversationId: string): void {
   });
 }
 
+/** Marks a tray notification group read in the shared cache the instant
+ * the user taps it, instead of waiting on the server round trip (already
+ * fired alongside this, as the source of truth) or the next incoming
+ * event to refresh it — otherwise the bell badge it backs can outlive the
+ * screen that's showing the item as already read. */
+export function markNotificationRead(userId: string, notificationId: string): void {
+  patchInbox(userId, inbox => ({
+    ...inbox,
+    notifications: inbox.notifications.map(n => (n.id === notificationId ? { ...n, readAt: new Date().toISOString() } : n)),
+  }));
+}
+
 /** Keeps the cached inbox current from live socket events — connection
  * requests, acceptances/cancellations, removals, and new-message badges —
  * instead of the Connections screen/tab badge/bell needing a refetch (or a
@@ -229,19 +241,28 @@ export function useInboxRealtimeSync(userId: string | undefined): void {
       }),
       onRealtimeEvent<NotificationCreatedEvent>(REALTIME_EVENTS.notificationCreated, event => {
         const conversationId = (event.payload as Record<string, unknown> | null)?.conversationId;
-        if (event.type !== 'message' || typeof conversationId !== 'string') return;
-        // This conversation's ChatScreen is open right now — it already
-        // calls clearBadge() for exactly this message (see its own
-        // message.created handler), and notification.created for it
-        // typically lands a beat *after* that broadcast, since the server
-        // emits it only once sendMessage's three socket emits have gone
-        // out. Incrementing here regardless would silently undo that
-        // clear a moment later.
-        if (getActiveConversation() === conversationId) return;
-        patchInbox(userId, inbox => ({
-          ...inbox,
-          badges: { ...inbox.badges, [conversationId]: (inbox.badges[conversationId] ?? 0) + 1 },
-        }));
+        if (event.type === 'message' && typeof conversationId === 'string') {
+          // This conversation's ChatScreen is open right now — it already
+          // calls clearBadge() for exactly this message (see its own
+          // message.created handler), and notification.created for it
+          // typically lands a beat *after* that broadcast, since the server
+          // emits it only once sendMessage's three socket emits have gone
+          // out. Incrementing here regardless would silently undo that
+          // clear a moment later.
+          if (getActiveConversation() === conversationId) return;
+          patchInbox(userId, inbox => ({
+            ...inbox,
+            badges: { ...inbox.badges, [conversationId]: (inbox.badges[conversationId] ?? 0) + 1 },
+          }));
+          return;
+        }
+        // Every other type (reaction/reply/connection_request/
+        // connection_accepted/destiny_ready) is what the bell badge
+        // counts — it needs the server's grouping logic (folding several
+        // reactions on one thought into one row), which isn't worth
+        // re-deriving client-side, so a targeted refetch keeps
+        // inbox.notifications correct instead.
+        preloadInbox(userId, true).catch(() => {});
       }),
     ];
 

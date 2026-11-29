@@ -6,7 +6,7 @@ import { useRouter } from "expo-router";
 import { Card } from "@/components/Card";
 import { ScreenContainer } from "@/components/ScreenContainer";
 import { useSession } from "@/features/auth/SessionProvider";
-import { cachedInbox } from "@/features/connections/preload";
+import { cachedInbox, markNotificationRead } from "@/features/connections/preload";
 import type { NotificationCreatedEvent } from "@/features/realtime/events";
 import { REALTIME_EVENTS } from "@/features/realtime/events";
 import { onRealtimeEvent } from "@/features/realtime/socket";
@@ -91,12 +91,18 @@ export function NotificationsScreen() {
 
   const onPress = async (item: Notification) => {
     if (!item.readAt) {
-      await markNotificationsRead(item.groupIds);
+      // Local-first, before the REST call resolves — onPress almost
+      // always navigates away right after this (see below), so the bell
+      // badge (which reads this same cache) needs to reflect the read
+      // state immediately rather than waiting on a round trip from a
+      // screen the user is already leaving.
+      if (userId) markNotificationRead(userId, item.id);
       setItems((prev) =>
         prev.map((n) =>
           n.id === item.id ? { ...n, readAt: new Date().toISOString() } : n,
         ),
       );
+      await markNotificationsRead(item.groupIds);
     }
 
     if (item.type === "reaction" || item.type === "reply") {

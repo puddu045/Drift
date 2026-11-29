@@ -1,11 +1,11 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
-import { listNotifications } from '@/features/notifications/api';
+import { cachedInbox, subscribeInbox } from '@/features/connections/preload';
 import { getOwnProfile, Profile } from '@/features/profile/api';
 import { useSession } from '@/features/auth/SessionProvider';
 import { getCached } from '@/lib/prefetchCache';
@@ -18,24 +18,31 @@ export function TopRightBar() {
   const router = useRouter();
   const darkBackdrop = usePathname() === '/destiny';
   const insets = useSafeAreaInsets();
-  const [unread, setUnread] = useState(0);
   const userId = useSession().session?.user.id;
+  // Reads the same live, realtime-patched inbox cache the Connections tab
+  // badge does (see (tabs)/_layout.tsx's useUnreadMessageCount) instead of
+  // its own focus-triggered fetch — a focus-only refetch here depends on
+  // the tabs navigator itself regaining focus, which tapping a
+  // notification doesn't reliably do (it routes straight to whatever
+  // screen the notification is about, not back through this bar), so the
+  // badge could outlive the item actually being marked read.
+  const unread = useSyncExternalStore(subscribeInbox, () => {
+    if (!userId) return 0;
+    const inbox = cachedInbox(userId);
+    if (!inbox) return 0;
+    // Chat messages have their own badge on the Connections tab instead of
+    // counting toward this bell.
+    return inbox.notifications.filter((n) => n.type !== 'message' && !n.readAt).length;
+  });
   const [profile, setProfile] = useState<Pick<Profile, 'displayName' | 'photoUrl'> | null>(
     () => getCached<Profile>('profile:' + userId) ?? null,
   );
 
-  // Refetches whenever the tabs regain focus — e.g. coming back from
-  // Notifications or Profile, both pushed on top of this navigator.
+  // Profile data changes rarely and has no realtime path of its own — a
+  // focus-triggered refetch is fine for this one.
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
-      listNotifications()
-        .then((items) => {
-          // Chat messages have their own badge on the Connections tab
-          // instead of counting toward this bell.
-          if (!cancelled) setUnread(items.filter((n) => n.type !== 'message' && !n.readAt).length);
-        })
-        .catch(() => {});
       getOwnProfile()
         .then((p) => {
           if (!cancelled) setProfile({ displayName: p.displayName, photoUrl: p.photoUrl });
