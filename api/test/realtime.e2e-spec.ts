@@ -9,7 +9,7 @@ import { io, type Socket as ClientSocket } from 'socket.io-client';
 
 import { configureApp } from '../src/configure-app.js';
 
-process.env.DATABASE_URL = 'postgresql://drift:drift_dev_password@localhost:5432/drift_test';
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? 'postgresql://drift:drift_dev_password@localhost:5432/drift_test';
 process.env.SUPABASE_URL = 'http://localhost:9999';
 process.env.SUPABASE_JWT_SECRET = 'e2e-test-secret-not-for-production-use';
 process.env.SUPABASE_JWKS_URL = '';

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 
 import { ApiError } from '@/lib/api';
 import { AdminReport, getMessageEvidence, listReports, ModerationActionType, resolveReport } from '@/lib/admin-api';
@@ -20,6 +21,7 @@ const ACTIONS: { value: ModerationActionType; label: string }[] = [
 ];
 
 function reportContent(report: AdminReport) {
+  if (report.targetType === 'destiny_answer') return { label: 'Destiny answer', text: null, deleted: false };
   if (report.thought) return { label: 'Thought', text: report.thought.text, deleted: !!report.thought.deletedAt };
   if (report.reply) return { label: 'Reply', text: report.reply.text, deleted: !!report.reply.deletedAt };
   if (report.message) return { label: 'Message', text: null, deleted: !!report.message.deletedAt };
@@ -28,8 +30,13 @@ function reportContent(report: AdminReport) {
 }
 
 export default function ReportsPage() {
+  return <Suspense fallback={<p>Loading reports?</p>}><Reports /></Suspense>;
+}
+
+function Reports() {
   const [status, setStatus] = useState<'open' | 'resolved' | 'dismissed'>('open');
-  const [ageQueueOnly, setAgeQueueOnly] = useState(false);
+  const target = useSearchParams().get('target');
+  const [queue, setQueue] = useState(target === 'destiny_answer' ? 'destiny_answer' : '');
   const [reports, setReports] = useState<AdminReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +46,7 @@ export default function ReportsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    listReports({ status, targetType: ageQueueOnly ? 'underage_suspected' : undefined })
+    listReports({ status, targetType: queue || undefined })
       .then((result) => {
         if (!cancelled) setReports(result.reports);
       })
@@ -52,7 +59,7 @@ export default function ReportsPage() {
     return () => {
       cancelled = true;
     };
-  }, [status, ageQueueOnly]);
+  }, [status, queue]);
 
   const onResolve = async (reportId: string, action: ModerationActionType) => {
     await resolveReport(reportId, action, notes[reportId]?.trim() || undefined);
@@ -75,12 +82,12 @@ export default function ReportsPage() {
     <div>
       <h1 className="mb-6 text-xl font-semibold text-slate-900">Reports & Safety</h1>
       <label className="mb-4 flex items-center gap-2 text-sm text-slate-600">
-        <input
-          type="checkbox"
-          checked={ageQueueOnly}
-          onChange={(e) => setAgeQueueOnly(e.target.checked)}
-        />
-        Age investigation queue only (suspected underage)
+        Queue
+        <select value={queue} onChange={e => setQueue(e.target.value)}>
+          <option value="">All reports</option>
+          <option value="underage_suspected">Age investigations</option>
+          <option value="destiny_answer">Destiny answers</option>
+        </select>
       </label>
       <div className="mb-4 flex gap-2">
         {STATUS_TABS.map((tab) => (
@@ -129,7 +136,7 @@ export default function ReportsPage() {
                           disabled={(evidenceReasons[report.id]?.trim().length ?? 0) < 10}
                           className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-50 disabled:opacity-50"
                         >
-                          View message (logged)
+                          {report.targetType === 'destiny_answer' ? 'View answer (logged)' : 'View message (logged)'}
                         </button>
                         {evidence[report.id] === 'loading' && <span className="text-slate-500">Loading…</span>}
                         {evidence[report.id] === 'error' && <span className="text-red-600">Could not load.</span>}

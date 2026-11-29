@@ -14,6 +14,7 @@ export const REALTIME_EVENTS = {
   connectionRequestDeclined: 'connection.request.declined',
   connectionRequestCancelled: 'connection.request.cancelled',
   connectionRemoved: 'connection.removed',
+  destinyChanged: 'destiny.changed',
   notificationCreated: 'notification.created',
 } as const;
 

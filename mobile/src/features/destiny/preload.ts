@@ -1,34 +1,28 @@
 import { Image } from 'react-native';
-
-import { getThought, Thought, ThoughtDetail } from '@/features/thoughts/api';
 import { getCached, setCached } from '@/lib/prefetchCache';
-import { getTodayDestiny } from './api';
+import { DailyDestiny, getTodayDestiny } from './api';
 
-type DestinyPreview = { thought: Thought; author: ThoughtDetail['author'] };
-const pending = new Map<string, Promise<DestinyPreview>>();
-const keyFor = (userId: string) => 'destiny:' + userId + ':' + new Date().toISOString().slice(0, 10);
+const pending = new Map<string, Promise<DailyDestiny>>();
+const keyFor = (userId: string) => 'destiny-encounter:' + userId;
 
 export function cachedDestiny(userId: string) {
-  return getCached<DestinyPreview>(keyFor(userId));
+  return getCached<DailyDestiny>(keyFor(userId));
 }
 
-export function preloadDestiny(userId: string) {
-  const key = keyFor(userId);
-  const running = pending.get(key);
-  if (running) return running;
-  const request = getTodayDestiny().then(async thought => {
-    const previous = getCached<DestinyPreview>(key);
-    let author = previous?.thought.id === thought.id ? previous.author : null;
-    try {
-      author = (await getThought(thought.id)).author;
-    } catch {
-      // The daily quote remains available if its byline cannot be refreshed.
-    }
-    if (author?.photoUrl) void Image.prefetch(author.photoUrl).catch(() => {});
-    const preview = { thought, author };
-    setCached(key, preview);
-    return preview;
-  }).finally(() => pending.delete(key));
-  pending.set(key, request);
+export function cacheDestiny(userId: string, value: DailyDestiny) {
+  setCached(keyFor(userId), value);
+  if (value.entry?.profile?.photoUrl) void Image.prefetch(value.entry.profile.photoUrl).catch(() => {});
+}
+
+export function preloadDestiny(userId: string, force = false) {
+  const running = pending.get(userId);
+  if (running && !force) return running;
+  const request = getTodayDestiny().then(value => {
+    if (pending.get(userId) === request) cacheDestiny(userId, value);
+    return value;
+  }).finally(() => {
+    if (pending.get(userId) === request) pending.delete(userId);
+  });
+  pending.set(userId, request);
   return request;
 }

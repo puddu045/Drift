@@ -1,12 +1,14 @@
 import { Module } from '@nestjs/common';
-
-import { MutesModule } from '../mutes/mutes.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
+import { TranslationModule } from '../translation/translation.module.js';
 import { DestinyController } from './destiny.controller.js';
 import { DestinyService } from './destiny.service.js';
+import { DestinyWorker } from './destiny.worker.js';
 
 @Module({
-  imports: [MutesModule],
+  imports: [NotificationsModule, TranslationModule],
   controllers: [DestinyController],
-  providers: [DestinyService],
+  providers: [DestinyService, DestinyWorker],
+  exports: [DestinyService],
 })
 export class DestinyModule {}

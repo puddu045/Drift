@@ -1,3 +1,4 @@
+import { connectParticipants, lockConnectionPair } from './connect-participants.js';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 
 import { BlocksService } from '../blocks/blocks.service.js';
@@ -105,21 +106,13 @@ export class ConnectionsService {
     if (request.recipientId !== userId) throw new ForbiddenException('Not your request to accept');
 
     const { connection, conversation } = await this.prisma.$transaction(async (tx) => {
-      await tx.connectionRequest.update({
-        where: { id: requestId },
+      await lockConnectionPair(tx, request.senderId, request.recipientId);
+      const updated = await tx.connectionRequest.updateMany({
+        where: { id: requestId, status: 'pending' },
         data: { status: 'accepted', respondedAt: new Date() },
       });
-      const newConnection = await tx.connection.create({
-        data: { userAId: request.senderId, userBId: request.recipientId },
-      });
-      const newConversation = await tx.conversation.create({ data: { connectionId: newConnection.id } });
-      await tx.conversationParticipant.createMany({
-        data: [
-          { conversationId: newConversation.id, userId: request.senderId },
-          { conversationId: newConversation.id, userId: request.recipientId },
-        ],
-      });
-      return { connection: newConnection, conversation: newConversation };
+      if (!updated.count) throw new NotFoundException('Request not found');
+      return connectParticipants(tx, request.senderId, request.recipientId);
     });
 
     // Both sides need to update at once (new Chats entry, pending-requests

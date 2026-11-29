@@ -130,6 +130,10 @@ export class UsersService {
         },
       }),
       this.prisma.deviceToken.deleteMany({ where: { userId } }),
+      this.prisma.destinyEvent.deleteMany({ where: { userId } }),
+      this.prisma.$executeRaw`DELETE FROM translations WHERE "sourceType" = 'destiny_answer'
+        AND "sourceId" IN (SELECT id::text FROM destiny_answers WHERE "userId" = ${userId}::uuid)`,
+      this.prisma.destinyAnswer.deleteMany({ where: { userId } }),
     ]);
   }
 

@@ -52,6 +52,16 @@ describe('NotificationsService', () => {
     return body[0].data;
   }
 
+  it('emits Destiny updates and sends only the opaque encounter link in its push', async () => {
+    const payload = { event: 'matched', encounterId: 'encounter-1' };
+    await service.create('recipient-1', 'destiny_ready', payload);
+    expect(realtime.emitToUser).toHaveBeenCalledWith('recipient-1', 'destiny.changed', payload);
+    expect(realtime.emitToUser).toHaveBeenCalledWith(
+      'recipient-1', 'notification.created', expect.objectContaining({ type: 'destiny_ready', payload }),
+    );
+    expect(sentPushData()).toEqual({ type: 'destiny_ready', encounterId: 'encounter-1' });
+  });
+
   it('never includes the real actorId in a reaction push, even when the actor is revealed', async () => {
     prisma.thought.findUnique.mockResolvedValue({ text: 'a thought' });
     prisma.userPreferences.findMany.mockResolvedValue([{ userId: 'actor-1' }]);

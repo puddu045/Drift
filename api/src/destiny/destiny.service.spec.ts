@@ -1,74 +1,136 @@
-import { NotFoundException } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
-import { vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { PrismaService } from '../prisma/prisma.service.js';
+import type { FeatureFlagsService } from '../feature-flags/feature-flags.service.js';
+import type { TranslationService } from '../translation/translation.service.js';
+import { DestinyService, utcDay } from './destiny.service.js';
 
-import { FeatureFlagsService } from '../feature-flags/feature-flags.service.js';
-import { MutesService } from '../mutes/mutes.service.js';
-import { PrismaService } from '../prisma/prisma.service.js';
-import { DestinyService } from './destiny.service.js';
-
-describe('DestinyService', () => {
-  const prisma = {
-    destinyAssignment: { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn() },
-    block: { findMany: vi.fn() },
-    thought: { findMany: vi.fn() },
+function setup() {
+  const tx = {
+    destinyDay: { findUnique: vi.fn(), create: vi.fn() },
+    destinySchedule: { findUnique: vi.fn() },
+    destinyQuestion: { findFirst: vi.fn() },
+    destinyAnswer: { findFirst: vi.fn() },
+    block: { findFirst: vi.fn() },
+    connection: { findFirst: vi.fn() },
+    $queryRaw: vi.fn(),
+    $executeRaw: vi.fn(),
   };
-  const mutes = { mutedAuthorIds: vi.fn() };
-  const featureFlags = { isEnabled: vi.fn(), assertNotDisabled: vi.fn(), assertNoDisallowedLink: vi.fn() };
-  let service: DestinyService;
+  const prisma = { ...tx, $transaction: vi.fn((run) => run(tx)) };
+  const flags = { assertNotDisabled: vi.fn() };
+  const translation = {
+    getPreferredLanguage: vi.fn().mockResolvedValue('es'),
+    reserveDailyQuota: vi.fn().mockResolvedValue(true),
+    translateBatch: vi.fn().mockResolvedValue(['Una pregunta']),
+  };
+  const service = new DestinyService(
+    prisma as unknown as PrismaService,
+    flags as unknown as FeatureFlagsService,
+    translation as unknown as TranslationService,
+  );
+  return { service, tx, translation };
+}
 
-  beforeEach(async () => {
-    vi.resetAllMocks();
-    mutes.mutedAuthorIds.mockResolvedValue([]);
-    prisma.destinyAssignment.findMany.mockResolvedValue([]);
-    featureFlags.isEnabled.mockResolvedValue(false);
-    featureFlags.assertNotDisabled.mockResolvedValue(undefined);
-    featureFlags.assertNoDisallowedLink.mockResolvedValue(undefined);
-    const moduleRef = await Test.createTestingModule({
-      providers: [
-        DestinyService,
-        { provide: PrismaService, useValue: prisma },
-        { provide: MutesService, useValue: mutes },
-        { provide: FeatureFlagsService, useValue: featureFlags },
-      ],
-    }).compile();
-    service = moduleRef.get(DestinyService);
-  });
-
-  it("returns today's assignment again without picking a new one", async () => {
-    prisma.destinyAssignment.findUnique.mockResolvedValue({ thought: { id: 't1' } });
-    await expect(service.getToday('user-1')).resolves.toEqual({ id: 't1' });
-    expect(prisma.thought.findMany).not.toHaveBeenCalled();
-  });
-
-  it('excludes the viewer\'s own thoughts, blocked authors, and muted authors from candidates', async () => {
-    prisma.destinyAssignment.findUnique.mockResolvedValue(null);
-    prisma.block.findMany.mockResolvedValue([{ blockerId: 'user-1', blockedId: 'blocked-1' }]);
-    mutes.mutedAuthorIds.mockResolvedValue(['muted-1']);
-    prisma.thought.findMany.mockResolvedValue([]);
-
-    await expect(service.getToday('user-1')).rejects.toThrow(NotFoundException);
-
-    expect(prisma.thought.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          authorId: { notIn: expect.arrayContaining(['user-1', 'blocked-1', 'muted-1']) },
-        }),
-      }),
+describe('Destiny', () => {
+  it('rotates on UTC dates, independent of the client offset', () => {
+    expect(utcDay(new Date('2026-11-30T00:10:00+02:00')).toISOString()).toBe(
+      '2026-11-29T00:00:00.000Z',
     );
   });
 
-  it("only considers thoughts from active authors, excluding banned/suspended ones", async () => {
-    prisma.destinyAssignment.findUnique.mockResolvedValue(null);
-    prisma.block.findMany.mockResolvedValue([]);
-    prisma.thought.findMany.mockResolvedValue([]);
-
-    await expect(service.getToday('user-1')).rejects.toThrow(NotFoundException);
-
-    expect(prisma.thought.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ author: { status: 'active' } }),
-      }),
+  it('reuses the assigned snapshot; translation uses the existing quota and cache service', async () => {
+    const { service, tx, translation } = setup();
+    tx.destinyDay.findUnique.mockResolvedValue({
+      questionId: 'question',
+      text: 'A question',
+    });
+    await expect(
+      service.translate('viewer', { field: 'question' }),
+    ).resolves.toEqual({
+      translatedText: 'Una pregunta',
+      language: 'es',
+    });
+    expect(tx.destinyDay.create).not.toHaveBeenCalled();
+    expect(translation.reserveDailyQuota).toHaveBeenCalledWith(
+      'viewer',
+      'destiny_question',
+      'question',
     );
+    expect(translation.translateBatch).toHaveBeenCalledWith(
+      ['A question'],
+      'es',
+      [{ id: 'question', type: 'destiny_question' }],
+    );
+  });
+
+  it('requires participation before accessing or translating a private encounter', async () => {
+    const { service, tx, translation } = setup();
+    tx.destinyAnswer.findFirst.mockResolvedValue(null);
+    await expect(service.encounter('outsider', 'encounter')).rejects.toThrow(
+      'Encounter unavailable',
+    );
+    await expect(
+      service.translate('outsider', {
+        field: 'stranger',
+        encounterId: 'encounter',
+      }),
+    ).rejects.toThrow('Encounter unavailable');
+    expect(translation.translateBatch).not.toHaveBeenCalled();
+  });
+
+  it('hides identities and the peer decision, then hides the answer after a block', async () => {
+    const { service, tx } = setup();
+    const peer = {
+      userId: 'peer',
+      text: 'Their answer',
+      decision: true,
+      user: {
+        status: 'active',
+        profile: { displayName: 'Private Name', photoUrl: 'private-photo' },
+      },
+    };
+    tx.destinyAnswer.findFirst.mockResolvedValue({
+      day: new Date(),
+      expiresAt: new Date(),
+      daily: { text: 'Prompt' },
+      text: 'Own answer',
+      decision: null,
+      encounter: { id: 'encounter', answers: [peer] },
+    });
+    const result = await service.encounter('viewer', 'encounter');
+    expect(result).toMatchObject({
+      status: 'matched',
+      profile: null,
+      choseConnect: false,
+      strangerAnswer: 'Their answer',
+    });
+    expect(JSON.stringify(result)).not.toMatch(
+      /Private Name|private-photo|peer/,
+    );
+    tx.block.findFirst.mockResolvedValue({ id: 'block' });
+    await expect(
+      service.encounter('viewer', 'encounter'),
+    ).resolves.toMatchObject({
+      status: 'completed',
+      strangerAnswer: null,
+      profile: null,
+    });
+  });
+
+  it('expires an old unmatched answer without disclosing any peer information', async () => {
+    const { service, tx } = setup();
+    tx.destinyAnswer.findFirst.mockResolvedValue({
+      day: new Date(),
+      daily: { text: 'Prompt' },
+      text: 'Own answer',
+      expiresAt: new Date(0),
+      encounter: null,
+    });
+    await expect(
+      service.encounter('viewer', 'encounter'),
+    ).resolves.toMatchObject({
+      status: 'expired',
+      profile: null,
+      strangerAnswer: null,
+    });
   });
 });
