@@ -143,6 +143,9 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [peerTyping, setPeerTyping] = useState(false);
   const [replyTarget, setReplyTarget] = useState<ChatMessage | null>(null);
+  // Only one message's translate icon is ever revealed at a time — tapping
+  // a different message collapses whichever one was open before.
+  const [revealedKey, setRevealedKey] = useState<string | undefined>(undefined);
 
   const refresh = useCallback(
     (force = false) => {
@@ -617,18 +620,23 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
           // which is what left the newest bubble partly hidden.
           listRef.current?.scrollToOffset({ offset: height, animated: true })
         }
-        renderItem={({ item }) => (
-          <MessageBubble
-            message={item}
-            isMine={item.senderId === session?.user.id}
-            showStatus={(item.clientId ?? item.id) === statusKey}
-            conversationId={conversationId}
-            viewerId={userId}
-            peerName={peer?.displayName ?? t("connections.someone")}
-            onRetry={onRetry}
-            onReply={onReply}
-          />
-        )}
+        renderItem={({ item }) => {
+          const key = item.clientId ?? item.id;
+          return (
+            <MessageBubble
+              message={item}
+              isMine={item.senderId === session?.user.id}
+              showStatus={key === statusKey}
+              conversationId={conversationId}
+              viewerId={userId}
+              peerName={peer?.displayName ?? t("connections.someone")}
+              revealed={key === revealedKey}
+              onToggleReveal={() => setRevealedKey((prev) => (prev === key ? undefined : key))}
+              onRetry={onRetry}
+              onReply={onReply}
+            />
+          );
+        }}
       />
 
       {replyTarget && (
@@ -691,6 +699,8 @@ function MessageBubble({
   conversationId,
   viewerId,
   peerName,
+  revealed,
+  onToggleReveal,
   onRetry,
   onReply,
 }: {
@@ -700,13 +710,14 @@ function MessageBubble({
   conversationId: string;
   viewerId: string | undefined;
   peerName: string;
+  revealed: boolean;
+  onToggleReveal: () => void;
   onRetry: (message: ChatMessage) => void;
   onReply: (message: ChatMessage) => void;
 }) {
   const translation = useTranslatable(() =>
     translateMessage(conversationId, message.id),
   );
-  const [revealed, setRevealed] = useState(false);
   const swipeableRef = useRef<SwipeableMethods>(null);
 
   // WhatsApp's own swipe-to-reply is swipe-right only (regardless of
@@ -724,9 +735,14 @@ function MessageBubble({
           <MaterialIcons name="reply" size={20} color={colors.textSecondary} />
         </View>
       )}
-      onSwipeableWillOpen={() => {
+      onSwipeableOpen={() => {
         onReply(message);
-        swipeableRef.current?.close();
+        // Closing from onSwipeableWillOpen (before the open animation has
+        // actually settled) interrupted it mid-flight and left the panel
+        // visually stuck half-open — the reply arrow kept showing next to
+        // messages that were never actually being swiped. Deferring by a
+        // tick lets the open transition finish first.
+        setTimeout(() => swipeableRef.current?.close(), 0);
       }}
     >
       {children}
@@ -759,7 +775,7 @@ function MessageBubble({
       <View style={styles.theirsRow}>
         <Pressable
           style={[styles.bubble, styles.bubbleTheirs]}
-          onPress={() => setRevealed((v) => !v)}
+          onPress={onToggleReveal}
         >
           <ReplyQuote replyTo={message.replyTo} isMineBubble={false} viewerId={viewerId} peerName={peerName} />
           <Text style={styles.bubbleText}>
