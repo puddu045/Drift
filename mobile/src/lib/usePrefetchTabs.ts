@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 
 import { preloadInbox } from '@/features/connections/preload';
 import { preloadDestiny } from '@/features/destiny/preload';
+import { getTranslationUsage } from '@/features/profile/api';
 import { loadFeed, MODE_CACHE_KEYS } from '@/features/universe/feed';
 
 import { setCached } from './prefetchCache';
@@ -29,6 +30,10 @@ export function usePrefetchTabs(userId?: string) {
     }
 
     void preloadDestiny(userId).catch(() => {});
+
+    getTranslationUsage().then(usage => {
+      if (!cancelled) setCached('translationUsage:' + userId, usage);
+    }).catch(() => {});
 
     void preloadInbox(userId).then(async inbox => {
       const chats = inbox.connections.slice();

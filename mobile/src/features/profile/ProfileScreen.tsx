@@ -1,4 +1,4 @@
-import { getCached } from '@/lib/prefetchCache';
+import { getCached, setCached } from '@/lib/prefetchCache';
 import type { Profile } from './api';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
@@ -108,7 +108,10 @@ export function ProfileScreen() {
   const [myInterestIds, setMyInterestIds] = useState<string[]>([]);
   const [editingInterests, setEditingInterests] = useState(false);
   const [mutedUsers, setMutedUsers] = useState<{ userId: string; name: string }[]>([]);
-  const [translationUsage, setTranslationUsage] = useState<TranslationUsage | null>(null);
+  const usageKey = session ? 'translationUsage:' + session.user.id : null;
+  const [translationUsage, setTranslationUsage] = useState<TranslationUsage | null>(
+    () => (usageKey ? getCached<TranslationUsage>(usageKey) ?? null : null),
+  );
 
   // First-time setup fields — a profile can't be created without these three.
   const [setupName, setSetupName] = useState('');
@@ -146,7 +149,12 @@ export function ProfileScreen() {
       .finally(() => setLoading(false));
     listInterests().then(setAllInterests).catch(() => {});
     getMyInterestIds().then(setMyInterestIds).catch(() => {});
-    getTranslationUsage().then(setTranslationUsage).catch(() => {});
+    getTranslationUsage()
+      .then((usage) => {
+        setTranslationUsage(usage);
+        if (usageKey) setCached(usageKey, usage);
+      })
+      .catch(() => {});
     listMuted()
       .then((mutes) => {
         setMutedUsers(mutes.map((m) => ({ userId: m.mutedId, name: 'Muted user' })));
@@ -161,7 +169,7 @@ export function ProfileScreen() {
         });
       })
       .catch(() => {});
-  }, []);
+  }, [usageKey]);
 
   const onUnmute = async (userId: string) => {
     setMutedUsers((prev) => prev.filter((u) => u.userId !== userId));
@@ -424,19 +432,18 @@ export function ProfileScreen() {
           editLabel={t('profile.edit')}
         />
 
-        {translationUsage && (
-          <>
-            <View style={styles.fieldRow}>
-              <View style={styles.fieldText}>
-                <Text style={styles.fieldLabel}>{t('profile.translationsUsedToday')}</Text>
-                <Text style={styles.fieldValue}>
-                  {translationUsage.used} / {translationUsage.limit}
-                </Text>
-              </View>
-            </View>
-            <Text style={styles.hint}>{t('profile.translationsUsedHint')}</Text>
-          </>
-        )}
+        {/* Always rendered, with a placeholder until the count arrives —
+            mounting it only once the fetch resolved shifted everything
+            below it down mid-tap. */}
+        <View style={styles.fieldRow}>
+          <View style={styles.fieldText}>
+            <Text style={styles.fieldLabel}>{t('profile.translationsUsedToday')}</Text>
+            <Text style={styles.fieldValue}>
+              {translationUsage ? `${translationUsage.used} / ${translationUsage.limit}` : '– / –'}
+            </Text>
+          </View>
+        </View>
+        <Text style={styles.hint}>{t('profile.translationsUsedHint')}</Text>
 
         {mutedUsers.length > 0 && (
           <View style={styles.mutedSection}>
