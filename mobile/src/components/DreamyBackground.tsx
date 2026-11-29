@@ -19,7 +19,7 @@ const VARIANTS: Partial<Record<BackgroundVariant, VariantConfig>> = {
   evening: { source: require('../../assets/unwritten-twilight.jpg'), width: 941, height: 1672, overlayColor: 'rgba(255,247,244,0.67)' },
   haze: { source: require('../../assets/unwritten-meadow.jpg'), width: 1774, height: 887, overlayColor: 'rgba(255,250,247,0.86)' },
   overlook: { source: require('../../assets/unwritten-overlook.jpg'), width: 941, height: 1672, overlayColor: 'rgba(24,28,62,0.16)' },
-  twilight: { source: require('../../assets/unwritten-twilight.jpg'), width: 941, height: 1672, overlayColor: 'rgba(18,22,51,0.17)' },
+  twilight: { source: require('../../assets/destiny-twilight.webp'), width: 941, height: 1672, overlayColor: 'rgba(18,22,51,0.17)' },
   day: { source: require('../../assets/drift-sky-day.webp'), width: 969, height: 1624 },
   sunset: {
     source: require('../../assets/drift-sunset.webp'),
