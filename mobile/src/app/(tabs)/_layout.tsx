@@ -2,7 +2,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs, useSegments } from 'expo-router';
 import { useSyncExternalStore } from 'react';
-import { ColorValue, StyleSheet, Text, View } from 'react-native';
+import { ColorValue, Platform, StyleSheet, Text, View } from 'react-native';
+import { requireOptionalNativeModule } from 'expo';
 
 import { TopRightBar } from '@/components/TopRightBar';
 import { useSession } from '@/features/auth/SessionProvider';
@@ -27,6 +28,7 @@ function useUnreadMessageCount(userId: string | undefined) {
 }
 
 type IconName = keyof typeof Ionicons.glyphMap;
+const systemNavigation = requireOptionalNativeModule<{ bottomButtonInset(): number | null }>('UnwrittenSystemNavigation');
 type TabIconProps = { focused: boolean; color: ColorValue; size: number };
 
 // The accent color (a light peach) nearly vanishes against this screen's own
@@ -53,6 +55,11 @@ function tabIcon(outlineName: IconName, filledName: IconName) {
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
+  // Expo Go cannot load local native modules. Its safe-area inset still
+  // distinguishes typical Android key rows from the smaller gesture strip.
+  const buttonInset = Platform.OS === 'android'
+    ? systemNavigation?.bottomButtonInset() ?? (insets.bottom > 24 ? insets.bottom : 0)
+    : 0;
   const segments = useSegments();
   const inChat = segments[segments.length - 1] === '[conversationId]';
   const { t } = useTranslation();
@@ -64,11 +71,12 @@ export default function TabLayout() {
         safeAreaInsets={{ bottom: 0 }}
         screenOptions={({ route }) => ({
           headerShown: false,
+          lazy: false,
           tabBarStyle: inChat && route.name === 'connections' ? { display: 'none' } : {
             position: 'absolute',
             left: spacing.md,
             right: spacing.md,
-            bottom: spacing.md + insets.bottom,
+            bottom: Math.max(spacing.md, Math.min(buttonInset, insets.bottom)),
             height: 64,
             borderRadius: 28,
             borderTopWidth: 0,

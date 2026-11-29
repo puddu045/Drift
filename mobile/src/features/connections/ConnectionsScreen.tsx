@@ -1,6 +1,6 @@
 import { PillGradient } from '@/components/PillGradient';
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { FlatList, ScrollView, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
@@ -13,7 +13,7 @@ import { ApiError } from '@/lib/api';
 import { colors, spacing, typography } from '@/theme';
 
 import { acceptRequest, declineRequest } from './api';
-import { cachedInbox, preloadInbox } from './preload';
+import { cachedInbox, preloadInbox, subscribeInbox } from './preload';
 import { useSession } from '@/features/auth/SessionProvider';
 
 export function ConnectionsScreen() {
@@ -26,16 +26,15 @@ export function ConnectionsScreen() {
     Requests: t('connections.requests'),
   };
   const userId = useSession().session?.user.id;
-  const [inbox, setInbox] = useState(() => userId ? cachedInbox(userId) : undefined);
+  const inbox = useSyncExternalStore(subscribeInbox, () => userId ? cachedInbox(userId) : undefined);
   const { summaries = {}, badges = {}, requests = [], connections = [], profiles = {} } = inbox ?? {};
   const [error, setError] = useState<string | null>(null);
   const generation = useRef(0);
   const refresh = useCallback((force = false) => {
     if (!userId) return;
     const version = ++generation.current;
-    preloadInbox(userId, force).then(data => {
+    preloadInbox(userId, force).then(() => {
       if (version === generation.current) {
-        setInbox(data);
         setError(null);
       }
     }).catch((err: unknown) => {

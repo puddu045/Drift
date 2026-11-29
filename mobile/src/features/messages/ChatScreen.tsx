@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
-import { useFocusEffect, useNavigation, useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 
 import { Avatar } from "@/components/Avatar";
 import { LanguagePickerModal } from "@/components/LanguagePickerModal";
@@ -82,7 +82,6 @@ const TYPING_EMIT_THROTTLE_MS = 2000;
 
 export function ChatScreen({ conversationId }: { conversationId: string }) {
   const router = useRouter();
-  const navigation = useNavigation();
   const { t } = useTranslation();
   const requestVersion = useRef(0);
   const { session } = useSession();
@@ -188,16 +187,6 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
         requestVersion.current++;
       };
     }, [refresh, conversationId, userId]),
-  );
-
-  // A conversation is immersive — hide the floating tab bar from the parent
-  // Tabs navigator while this screen has focus, restoring it on the way out.
-  useFocusEffect(
-    useCallback(() => {
-      const parent = navigation.getParent();
-      parent?.setOptions({ tabBarStyle: { display: "none" } });
-      return () => parent?.setOptions({ tabBarStyle: undefined });
-    }, [navigation]),
   );
 
   // Joins this conversation's room for the lifetime of the screen (it's a
