@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Image } from 'react-native';
 import { listConversations } from '@/features/messages/api';
+import { appendCachedMessage } from '@/features/messages/preload';
 import { listNotifications } from '@/features/notifications/api';
 import { getPublicProfile, PublicProfile } from '@/features/profile/api';
 import type {
@@ -188,6 +189,15 @@ export function useInboxRealtimeSync(userId: string | undefined): void {
       // carries a badge-worthy signal, not the message text, so this is
       // the one that keeps the Chats-list preview line current live.
       onRealtimeEvent<MessageCreatedEvent>(REALTIME_EVENTS.messageCreated, event => {
+        appendCachedMessage(userId, event.conversationId, {
+          id: event.id,
+          conversationId: event.conversationId,
+          senderId: event.senderId,
+          text: event.text,
+          createdAt: event.createdAt,
+          deliveredAt: null,
+          readAt: null,
+        });
         patchInbox(userId, inbox => {
           const otherUserId =
             inbox.summaries[event.conversationId]?.otherUserId

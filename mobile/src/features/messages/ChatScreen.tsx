@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -467,6 +467,19 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
     if (userId) void preloadInbox(userId, true).catch(() => {});
   };
 
+  const listRef = useRef<FlatList<ChatMessage>>(null);
+
+  // Only the most recent message I sent shows its status — once it's
+  // superseded by a newer one, repeating "Read"/"Delivered" under every
+  // older bubble is just noise (a failed send still always shows, since
+  // that one needs its own retry tap).
+  const lastMineKey = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].senderId === userId) return messages[i].clientId ?? messages[i].id;
+    }
+    return undefined;
+  }, [messages, userId]);
+
   return (
     <ScreenContainer background="haze">
       <View style={styles.header}>
@@ -562,14 +575,17 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
       )}
 
       <FlatList
+        ref={listRef}
         style={styles.list}
         data={messages}
         keyExtractor={(item) => item.clientId ?? item.id}
         contentContainerStyle={styles.listContent}
+        onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
         renderItem={({ item }) => (
           <MessageBubble
             message={item}
             isMine={item.senderId === session?.user.id}
+            isLastMine={(item.clientId ?? item.id) === lastMineKey}
             conversationId={conversationId}
             onRetry={onRetry}
           />
@@ -597,11 +613,13 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
 function MessageBubble({
   message,
   isMine,
+  isLastMine,
   conversationId,
   onRetry,
 }: {
   message: ChatMessage;
   isMine: boolean;
+  isLastMine: boolean;
   conversationId: string;
   onRetry: (message: ChatMessage) => void;
 }) {
@@ -622,9 +640,9 @@ function MessageBubble({
           >
             <Text style={styles.statusFailed}>Failed · tap to retry</Text>
           </Pressable>
-        ) : (
+        ) : isLastMine ? (
           <Text style={styles.statusLabel}>{STATUS_LABEL[message.status]}</Text>
-        )}
+        ) : null}
       </View>
     );
   }
