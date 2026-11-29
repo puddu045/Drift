@@ -47,6 +47,7 @@ import { useTranslatable } from "@/lib/useTranslatable";
 import { colors, spacing, typography } from "@/theme";
 
 import { cachedMessages, loadMessages } from "./preload";
+import { setActiveConversation, clearActiveConversation } from "./activeConversation";
 import {
   markConversationRead,
   Message,
@@ -205,6 +206,7 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
   useEffect(() => {
     if (!userId) return;
     void joinConversation(conversationId);
+    setActiveConversation(conversationId);
 
     const unsubscribers = [
       onRealtimeEvent<MessageCreatedEvent>(
@@ -307,6 +309,7 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
 
     return () => {
       leaveConversation(conversationId);
+      clearActiveConversation(conversationId);
       unsubscribers.forEach((unsubscribe) => unsubscribe());
     };
   }, [conversationId, userId, refresh]);
@@ -468,6 +471,18 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
   };
 
   const listRef = useRef<FlatList<ChatMessage>>(null);
+
+  // onContentSizeChange (below, on the FlatList itself) only fires when
+  // the list's measured height actually changes — it misses a refocus
+  // where refresh() swaps in a same-length array (e.g. returning to an
+  // already-visited, already-fully-laid-out chat), which can otherwise
+  // leave the scroll position wherever it happened to land instead of at
+  // the newest message. This covers that case deterministically.
+  useEffect(() => {
+    if (messages.length === 0) return;
+    const timer = setTimeout(() => listRef.current?.scrollToEnd({ animated: false }), 0);
+    return () => clearTimeout(timer);
+  }, [messages.length]);
 
   // Only the most recent message I sent shows its status — once it's
   // superseded by a newer one, repeating "Read"/"Delivered" under every

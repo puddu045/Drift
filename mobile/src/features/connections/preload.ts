@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Image } from 'react-native';
 import { listConversations } from '@/features/messages/api';
+import { getActiveConversation } from '@/features/messages/activeConversation';
 import { appendCachedMessage } from '@/features/messages/preload';
 import { listNotifications } from '@/features/notifications/api';
 import { getPublicProfile, PublicProfile } from '@/features/profile/api';
@@ -227,6 +228,14 @@ export function useInboxRealtimeSync(userId: string | undefined): void {
       onRealtimeEvent<NotificationCreatedEvent>(REALTIME_EVENTS.notificationCreated, event => {
         const conversationId = (event.payload as Record<string, unknown> | null)?.conversationId;
         if (event.type !== 'message' || typeof conversationId !== 'string') return;
+        // This conversation's ChatScreen is open right now — it already
+        // calls clearBadge() for exactly this message (see its own
+        // message.created handler), and notification.created for it
+        // typically lands a beat *after* that broadcast, since the server
+        // emits it only once sendMessage's three socket emits have gone
+        // out. Incrementing here regardless would silently undo that
+        // clear a moment later.
+        if (getActiveConversation() === conversationId) return;
         patchInbox(userId, inbox => ({
           ...inbox,
           badges: { ...inbox.badges, [conversationId]: (inbox.badges[conversationId] ?? 0) + 1 },
