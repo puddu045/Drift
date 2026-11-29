@@ -2,6 +2,11 @@ import { z } from 'zod';
 
 export const sendMessageSchema = z.object({
   text: z.string().trim().min(1).max(2000),
+  // Optional, generated client-side for optimistic UI — echoed back in the
+  // message.created broadcast (not persisted; there's nothing to persist
+  // it for) so the sender's own other listeners can match their
+  // just-sent message exactly, rather than guessing by sender+text.
+  clientId: z.string().trim().max(100).optional(),
 });
 export type SendMessage = z.infer<typeof sendMessageSchema>;
 

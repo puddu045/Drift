@@ -85,7 +85,7 @@ export class MessagesService {
     }
   }
 
-  async sendMessage(userId: string, conversationId: string, text: string) {
+  async sendMessage(userId: string, conversationId: string, text: string, clientId?: string) {
     await this.featureFlags.assertNotDisabled('messaging_disabled', 'Messaging is temporarily disabled.');
     await this.featureFlags.assertNoDisallowedLink(text);
     await this.requireActiveParticipant(userId, conversationId);
@@ -110,6 +110,10 @@ export class MessagesService {
       senderId: userId,
       text: message.text,
       createdAt: message.createdAt.toISOString(),
+      // Echoed back, not persisted — lets the sender's own listener match
+      // this broadcast to the optimistic entry it already rendered,
+      // regardless of whether the REST response or this event arrives first.
+      clientId,
     });
     if (delivered) {
       this.realtime.emitToConversation(conversationId, REALTIME_EVENTS.messageDelivered, {

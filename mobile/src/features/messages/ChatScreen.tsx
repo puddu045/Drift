@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
@@ -11,15 +11,40 @@ import { useSession } from '@/features/auth/SessionProvider';
 import { blockUser, unblockUser } from '@/features/blocks/api';
 import { cachedInbox, preloadInbox } from '@/features/connections/preload';
 import { getPublicProfile, PublicProfile } from '@/features/profile/api';
+import { emitTyping, joinConversation, leaveConversation, onRealtimeEvent } from '@/features/realtime/socket';
+import type { MessageCreatedEvent, MessageDeliveredEvent, MessageReadEvent, TypingEvent } from '@/features/realtime/events';
+import { REALTIME_EVENTS } from '@/features/realtime/events';
 import { reportTarget } from '@/features/thoughts/api';
 import { REPORT_REASONS } from '@/features/thoughts/reportReasons';
 import { useTranslation } from '@/i18n';
 import { ApiError } from '@/lib/api';
+import { generateClientId } from '@/lib/clientId';
 import { confirmAction } from '@/lib/confirm';
 import { useTranslatable } from '@/lib/useTranslatable';
 import { colors, spacing, typography } from '@/theme';
 
 import { listMessages, markConversationRead, Message, sendMessage, translateMessage } from './api';
+
+type Status = 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
+type ChatMessage = Message & { clientId?: string; status: Status };
+
+// Never downgraded — a later event can only move a message's status
+// forward (sending → sent → delivered → read), since delivery/read
+// confirmations can arrive in either order relative to the REST response.
+const STATUS_RANK: Record<Status, number> = { sending: 0, sent: 1, delivered: 2, read: 3, failed: 0 };
+function mergeStatus(previous: Status, next: Status): Status {
+  return STATUS_RANK[next] >= STATUS_RANK[previous] ? next : previous;
+}
+
+function statusFromServer(message: Message, userId: string | undefined): Status {
+  if (message.senderId !== userId) return 'sent';
+  if (message.readAt) return 'read';
+  if (message.deliveredAt) return 'delivered';
+  return 'sent';
+}
+
+const TYPING_EXPIRY_MS = 5000;
+const TYPING_EMIT_THROTTLE_MS = 2000;
 
 export function ChatScreen({ conversationId }: { conversationId: string }) {
   const router = useRouter();
@@ -51,22 +76,36 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
     void load(userId).catch(() => {});
     return () => { active = false; };
   }, [userId, conversationId, cachedPeer, key]);
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [peerTyping, setPeerTyping] = useState(false);
 
   const refresh = useCallback(() => {
-    listMessages(conversationId).then((result) => setMessages(result.messages.slice().reverse()));
-  }, [conversationId]);
+    listMessages(conversationId).then((result) => {
+      setMessages((prev) => {
+        // Keep any not-yet-confirmed optimistic sends that a full refetch
+        // wouldn't know about yet — everything else comes from the server.
+        const pending = prev.filter((m) => m.status === 'sending' || m.status === 'failed');
+        const fromServer: ChatMessage[] = result.messages
+          .slice()
+          .reverse()
+          .map((m) => ({ ...m, status: statusFromServer(m, userId) }));
+        return [...fromServer, ...pending.filter((p) => !fromServer.some((m) => m.clientId === p.clientId))];
+      });
+    });
+  }, [conversationId, userId]);
 
   useFocusEffect(
     useCallback(() => {
       refresh();
       // Clears this chat's unread badge, then refreshes the cached inbox so
       // the Connections tab bar badge — and this screen's own blocked-status
-      // check below — don't rely on stale data.
+      // check below — don't rely on stale data. Historical/initial load and
+      // a manual-refresh fallback stay on REST; live updates while this
+      // screen is open come from the socket subscriptions below.
       markConversationRead(conversationId).catch(() => {});
       if (userId) {
         preloadInbox(userId, true)
@@ -88,16 +127,168 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
     }, [navigation]),
   );
 
+  // Joins this conversation's room for the lifetime of the screen (it's a
+  // stack route — mount/unmount already tracks "is this chat open" without
+  // needing focus/blur) and subscribes to its live events. A dropped/absent
+  // socket is never fatal here: REST send/fetch/markRead above keep working
+  // regardless, and the next refresh() catches up on anything missed.
+  useEffect(() => {
+    if (!userId) return;
+    void joinConversation(conversationId);
+
+    const unsubscribers = [
+      onRealtimeEvent<MessageCreatedEvent>(REALTIME_EVENTS.messageCreated, (event) => {
+        if (event.conversationId !== conversationId) return;
+        setMessages((prev) => {
+          const idx = prev.findIndex((m) => (event.clientId && m.clientId === event.clientId) || m.id === event.id);
+          const status: Status = event.senderId === userId ? 'sent' : 'sent';
+          if (idx === -1) {
+            const incoming: ChatMessage = {
+              id: event.id,
+              conversationId: event.conversationId,
+              senderId: event.senderId,
+              text: event.text,
+              createdAt: event.createdAt,
+              deliveredAt: null,
+              readAt: null,
+              clientId: event.clientId,
+              status,
+            };
+            const next = [...prev, incoming];
+            next.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+            return next;
+          }
+          const next = prev.slice();
+          next[idx] = {
+            ...next[idx],
+            id: event.id,
+            text: event.text,
+            createdAt: event.createdAt,
+            status: mergeStatus(next[idx].status, status),
+          };
+          return next;
+        });
+        if (event.senderId !== userId) markConversationRead(conversationId).catch(() => {});
+      }),
+      onRealtimeEvent<MessageDeliveredEvent>(REALTIME_EVENTS.messageDelivered, (event) => {
+        if (event.conversationId !== conversationId) return;
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === event.messageId
+              ? { ...m, deliveredAt: event.deliveredAt, status: mergeStatus(m.status, 'delivered') }
+              : m,
+          ),
+        );
+      }),
+      onRealtimeEvent<MessageReadEvent>(REALTIME_EVENTS.messageRead, (event) => {
+        if (event.conversationId !== conversationId || event.readerId === userId) return;
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.senderId === userId && m.createdAt <= event.readAt
+              ? { ...m, readAt: event.readAt, status: mergeStatus(m.status, 'read') }
+              : m,
+          ),
+        );
+      }),
+      onRealtimeEvent<TypingEvent>(REALTIME_EVENTS.typingStarted, (event) => {
+        if (event.conversationId !== conversationId || event.userId === userId) return;
+        setPeerTyping(true);
+      }),
+      onRealtimeEvent<TypingEvent>(REALTIME_EVENTS.typingStopped, (event) => {
+        if (event.conversationId !== conversationId || event.userId === userId) return;
+        setPeerTyping(false);
+      }),
+    ];
+
+    return () => {
+      leaveConversation(conversationId);
+      unsubscribers.forEach((unsubscribe) => unsubscribe());
+    };
+  }, [conversationId, userId]);
+
+  // Safety-net expiry — covers a dropped typing.stopped (e.g. the peer's
+  // app backgrounds mid-type) so the indicator never gets stuck on.
+  useEffect(() => {
+    if (!peerTyping) return;
+    const timer = setTimeout(() => setPeerTyping(false), TYPING_EXPIRY_MS);
+    return () => clearTimeout(timer);
+  }, [peerTyping]);
+
+  const lastTypingEmitRef = useRef(0);
+  const typingStopTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const onChangeText = (value: string) => {
+    setText(value);
+    if (isBlocked) return;
+    const now = Date.now();
+    if (value.trim() && now - lastTypingEmitRef.current > TYPING_EMIT_THROTTLE_MS) {
+      emitTyping(conversationId, true);
+      lastTypingEmitRef.current = now;
+    }
+    clearTimeout(typingStopTimerRef.current);
+    typingStopTimerRef.current = setTimeout(() => {
+      emitTyping(conversationId, false);
+      lastTypingEmitRef.current = 0;
+    }, TYPING_EXPIRY_MS);
+  };
+  useEffect(() => () => clearTimeout(typingStopTimerRef.current), []);
+
+  const sendWithClientId = (body: string, clientId: string) => {
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: clientId,
+        conversationId,
+        senderId: userId!,
+        text: body,
+        createdAt: new Date().toISOString(),
+        deliveredAt: null,
+        readAt: null,
+        clientId,
+        status: 'sending',
+      },
+    ]);
+    sendMessage(conversationId, body, clientId)
+      .then((real) => {
+        setMessages((prev) => {
+          const idx = prev.findIndex((m) => m.clientId === clientId);
+          if (idx === -1) return prev;
+          const next = prev.slice();
+          next[idx] = { ...real, clientId, status: mergeStatus(next[idx].status === 'sending' ? 'sent' : next[idx].status, statusFromServer(real, userId)) };
+          return next;
+        });
+      })
+      .catch(() => {
+        setMessages((prev) => prev.map((m) => (m.clientId === clientId ? { ...m, status: 'failed' } : m)));
+      });
+  };
+
   const onSend = async () => {
-    if (!text.trim()) return;
+    const body = text.trim();
+    if (!body || !userId) return;
+    setText('');
+    clearTimeout(typingStopTimerRef.current);
+    emitTyping(conversationId, false);
+    lastTypingEmitRef.current = 0;
     setSending(true);
     try {
-      await sendMessage(conversationId, text.trim());
-      setText('');
-      refresh();
+      sendWithClientId(body, generateClientId());
     } finally {
       setSending(false);
     }
+  };
+
+  const onRetry = (message: ChatMessage) => {
+    if (!message.clientId) return;
+    setMessages((prev) => prev.map((m) => (m.clientId === message.clientId ? { ...m, status: 'sending' } : m)));
+    sendMessage(conversationId, message.text, message.clientId)
+      .then((real) => {
+        setMessages((prev) =>
+          prev.map((m) => (m.clientId === message.clientId ? { ...real, clientId: message.clientId, status: statusFromServer(real, userId) } : m)),
+        );
+      })
+      .catch(() => {
+        setMessages((prev) => prev.map((m) => (m.clientId === message.clientId ? { ...m, status: 'failed' } : m)));
+      });
   };
 
   const onReportChat = async (reason: string) => {
@@ -159,6 +350,9 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
         )}
       </View>
       {isBlocked && <Text style={styles.blockedNote}>You can’t message each other right now.</Text>}
+      {!isBlocked && peerTyping && (
+        <Text style={styles.typingNote}>{(peer?.displayName ?? t('connections.someone')) + ' is typing…'}</Text>
+      )}
 
       {reporting && (
         <View style={styles.reportReasons}>
@@ -174,13 +368,14 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
       <FlatList
         style={styles.list}
         data={messages}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item) => item.clientId ?? item.id}
         contentContainerStyle={styles.listContent}
         renderItem={({ item }) => (
           <MessageBubble
             message={item}
             isMine={item.senderId === session?.user.id}
             conversationId={conversationId}
+            onRetry={onRetry}
           />
         )}
       />
@@ -189,7 +384,7 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
         <TextInput
           style={styles.input}
           value={text}
-          onChangeText={setText}
+          onChangeText={onChangeText}
           placeholder={isBlocked ? 'Messaging is unavailable' : 'Message...'}
           placeholderTextColor={colors.textSecondary}
           editable={!isBlocked}
@@ -204,17 +399,28 @@ function MessageBubble({
   message,
   isMine,
   conversationId,
+  onRetry,
 }: {
-  message: Message;
+  message: ChatMessage;
   isMine: boolean;
   conversationId: string;
+  onRetry: (message: ChatMessage) => void;
 }) {
   const translation = useTranslatable(() => translateMessage(conversationId, message.id));
 
   if (isMine) {
     return (
-      <View style={[styles.bubble, styles.bubbleMine]}>
-        <Text style={[styles.bubbleText, styles.myText]}>{message.text}</Text>
+      <View style={styles.mineWrap}>
+        <View style={[styles.bubble, styles.bubbleMine]}>
+          <Text style={[styles.bubbleText, styles.myText]}>{message.text}</Text>
+        </View>
+        {message.status === 'failed' ? (
+          <Pressable onPress={() => onRetry(message)} accessibilityLabel="Retry sending this message">
+            <Text style={styles.statusFailed}>Failed · tap to retry</Text>
+          </Pressable>
+        ) : (
+          <Text style={styles.statusLabel}>{STATUS_LABEL[message.status]}</Text>
+        )}
       </View>
     );
   }
@@ -256,6 +462,14 @@ function MessageBubble({
     </View>
   );
 }
+
+const STATUS_LABEL: Record<Status, string> = {
+  sending: 'Sending…',
+  sent: 'Sent',
+  delivered: 'Delivered',
+  read: 'Read',
+  failed: '',
+};
 
 const styles = StyleSheet.create({
   header: {
@@ -313,6 +527,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
   },
+  typingNote: {
+    fontFamily: typography.fontFamily,
+    fontSize: typography.size.xs,
+    color: colors.textSecondary,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
+  },
   actionMessage: {
     fontFamily: typography.fontFamily,
     fontSize: typography.size.xs,
@@ -339,6 +560,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-end',
     backgroundColor: '#354E76',
     borderBottomRightRadius: 6,
+    marginBottom: 0,
   },
   bubbleTheirs: {
     marginBottom: 0,
@@ -352,6 +574,23 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily,
     fontSize: typography.size.md,
     color: colors.textPrimary,
+  },
+  mineWrap: {
+    alignSelf: 'flex-end',
+    alignItems: 'flex-end',
+    marginBottom: spacing.xs,
+  },
+  statusLabel: {
+    fontFamily: typography.fontFamily,
+    fontSize: 10,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  statusFailed: {
+    fontFamily: typography.fontFamily,
+    fontSize: 10,
+    color: colors.danger,
+    marginTop: 2,
   },
   theirsWrap: {
     alignSelf: 'flex-start',

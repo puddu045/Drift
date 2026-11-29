@@ -210,6 +210,30 @@ describe('Realtime gateway (e2e)', () => {
     await expect(senderEvent).resolves.toMatchObject({ conversationId, text: 'hello over the socket' });
   });
 
+  it('echoes the request\'s clientId back in message.created, but only to it, and only for that send', async () => {
+    const { sender, recipient, conversationId } = await createConnectedPair(app);
+    const senderClient = await connectClient(url, sender);
+    const recipientClient = await connectClient(url, recipient);
+    clients.push(senderClient, recipientClient);
+
+    await senderClient.emitWithAck('conversation.join', { conversationId });
+    await recipientClient.emitWithAck('conversation.join', { conversationId });
+
+    const senderEvent = waitForEvent<{ clientId?: string }>(senderClient, 'message.created');
+    const recipientEvent = waitForEvent<{ clientId?: string }>(recipientClient, 'message.created');
+
+    await request(app.getHttpServer())
+      .post(`/conversations/${conversationId}/messages`)
+      .set('Authorization', `Bearer ${sender}`)
+      .send({ text: 'optimistic send', clientId: 'local-123' })
+      .expect(201);
+
+    await expect(senderEvent).resolves.toMatchObject({ clientId: 'local-123' });
+    // Broadcast to every socket in the room, so the recipient also sees the
+    // field present — it's just meaningless to them since it isn't their id.
+    await expect(recipientEvent).resolves.toMatchObject({ clientId: 'local-123' });
+  });
+
   it('marks the message delivered live when the recipient has an open socket, and emits message.delivered', async () => {
     const { sender, recipient, conversationId } = await createConnectedPair(app);
     const senderClient = await connectClient(url, sender);

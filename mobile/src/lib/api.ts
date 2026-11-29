@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL;
+export const API_URL = process.env.EXPO_PUBLIC_API_URL;
 if (!API_URL) throw new Error('EXPO_PUBLIC_API_URL is not set');
 
 export class ApiError extends Error {

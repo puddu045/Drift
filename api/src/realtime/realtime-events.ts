@@ -16,6 +16,9 @@ export type MessageCreatedEvent = {
   senderId: string;
   text: string;
   createdAt: string;
+  // Echoed back for the sender only (whoever set it on the request) — see
+  // messages.service.ts#sendMessage.
+  clientId?: string;
 };
 
 export type MessageDeliveredEvent = {

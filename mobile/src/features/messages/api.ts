@@ -6,6 +6,8 @@ export type Message = {
   senderId: string;
   text: string;
   createdAt: string;
+  deliveredAt: string | null;
+  readAt: string | null;
 };
 
 export type ConversationSummary = {
@@ -25,8 +27,8 @@ export function listMessages(conversationId: string, cursor?: string) {
   );
 }
 
-export function sendMessage(conversationId: string, text: string) {
-  return api.post<Message>(`/conversations/${conversationId}/messages`, { text });
+export function sendMessage(conversationId: string, text: string, clientId?: string) {
+  return api.post<Message>(`/conversations/${conversationId}/messages`, { text, clientId });
 }
 
 /** Clears this conversation's unread-messages badge. */

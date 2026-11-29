@@ -11,6 +11,7 @@ import { AuthScreen } from '@/features/auth/AuthScreen';
 import { SessionProvider, useSession } from '@/features/auth/SessionProvider';
 import { WelcomeScreen } from '@/features/auth/WelcomeScreen';
 import { usePushRegistration } from '@/features/notifications/usePushRegistration';
+import { useRealtimeConnection } from '@/features/realtime/useRealtimeConnection';
 import { LocaleProvider } from '@/i18n';
 import { usePrefetchTabs } from '@/lib/usePrefetchTabs';
 import { colors } from '@/theme';
@@ -18,6 +19,7 @@ import { colors } from '@/theme';
 function RootNavigator() {
   const { session, loading } = useSession();
   usePushRegistration(!!session);
+  useRealtimeConnection(!!session);
   usePrefetchTabs(session?.user.id);
 
   // Pre-auth flow: Welcome (sunset background, picks a mode) → AuthScreen
