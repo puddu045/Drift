@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 
 import { PrismaService } from '../prisma/prisma.service.js';
+import { RealtimeGateway } from '../realtime/realtime.gateway.js';
+import { REALTIME_EVENTS } from '../realtime/realtime-events.js';
 
 type NotificationType =
   | 'reaction'
@@ -50,12 +52,35 @@ export type NotificationGroup = {
 
 @Injectable()
 export class NotificationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly realtime: RealtimeGateway,
+  ) {}
 
   /** Internal helper other services call — never exposed directly as a route. */
   async create(userId: string, type: NotificationType, payload: Prisma.InputJsonValue) {
-    await this.prisma.notification.create({ data: { userId, type, payload } });
-    await this.sendPushBestEffort(userId, type, payload);
+    const notification = await this.prisma.notification.create({ data: { userId, type, payload } });
+    this.realtime.emitToUser(userId, REALTIME_EVENTS.notificationCreated, {
+      id: notification.id,
+      type,
+      payload,
+      createdAt: notification.createdAt.toISOString(),
+    });
+    // A live socket already got the event above — only worth an OS push if
+    // they wouldn't otherwise see it. For a message, that specifically
+    // means "do they have this exact conversation open"; for everything
+    // else, "are they connected at all" (they'll see their badge update).
+    if (!this.hasLiveDelivery(userId, type, payload)) {
+      await this.sendPushBestEffort(userId, type, payload);
+    }
+  }
+
+  private hasLiveDelivery(userId: string, type: NotificationType, payload: Prisma.InputJsonValue): boolean {
+    const data = (payload ?? {}) as Record<string, unknown>;
+    if (type === 'message' && typeof data.conversationId === 'string') {
+      return this.realtime.isUserInConversation(data.conversationId, userId);
+    }
+    return this.realtime.isUserConnected(userId);
   }
 
   /**

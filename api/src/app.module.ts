@@ -17,6 +17,7 @@ import { MutesModule } from './mutes/mutes.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
+import { RealtimeModule } from './realtime/realtime.module.js';
 import { ThoughtsModule } from './thoughts/thoughts.module.js';
 import { UsersModule } from './users/users.module.js';
 
@@ -31,6 +32,10 @@ import { UsersModule } from './users/users.module.js';
     // Same ordering requirement — MaintenanceModeGuard reads request.user to
     // let admins through regardless of maintenance_mode.
     FeatureFlagsModule,
+    // After AuthModule, since its gateway authenticates sockets with the
+    // same WsAuthenticator/SupabaseAuthProvider every REST route already
+    // uses — see realtime.module.ts.
+    RealtimeModule,
     UsersModule,
     ThoughtsModule,
     BlocksModule,

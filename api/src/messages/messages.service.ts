@@ -4,6 +4,8 @@ import { BlocksService } from '../blocks/blocks.service.js';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { RealtimeGateway } from '../realtime/realtime.gateway.js';
+import { REALTIME_EVENTS } from '../realtime/realtime-events.js';
 import { dailyTranslateLimit, TranslationService } from '../translation/translation.service.js';
 import { MessagesQuery } from './messages.schemas.js';
 
@@ -15,6 +17,7 @@ export class MessagesService {
     private readonly translation: TranslationService,
     private readonly blocks: BlocksService,
     private readonly featureFlags: FeatureFlagsService,
+    private readonly realtime: RealtimeGateway,
   ) {}
 
   private async requireActiveParticipant(userId: string, conversationId: string) {
@@ -61,10 +64,25 @@ export class MessagesService {
   }
 
   /** Clears this conversation's unread-messages badge — called once the
-   * viewer has actually opened it, not on every poll/refresh. */
+   * viewer has actually opened it, not on every poll/refresh. Also marks
+   * every not-yet-read message the other participant sent as read, and
+   * tells their live socket (if any) so their UI can show "Read". */
   async markRead(userId: string, conversationId: string) {
     await this.requireActiveParticipant(userId, conversationId);
     await this.notifications.markConversationRead(userId, conversationId);
+
+    const readAt = new Date();
+    const { count } = await this.prisma.message.updateMany({
+      where: { conversationId, senderId: { not: userId }, readAt: null },
+      data: { readAt },
+    });
+    if (count > 0) {
+      this.realtime.emitToConversation(conversationId, REALTIME_EVENTS.messageRead, {
+        conversationId,
+        readAt: readAt.toISOString(),
+        readerId: userId,
+      });
+    }
   }
 
   async sendMessage(userId: string, conversationId: string, text: string) {
@@ -79,9 +97,27 @@ export class MessagesService {
       throw new ForbiddenException("You can't message this person right now.");
     }
 
+    // Only ever set from a real signal that the recipient's device actually
+    // has a live connection — never optimistically (see schema comment).
+    const delivered = other ? this.realtime.isUserConnected(other.userId) : false;
     const message = await this.prisma.message.create({
-      data: { conversationId, senderId: userId, text, deliveredAt: new Date() },
+      data: { conversationId, senderId: userId, text, deliveredAt: delivered ? new Date() : null },
     });
+
+    this.realtime.emitToConversation(conversationId, REALTIME_EVENTS.messageCreated, {
+      id: message.id,
+      conversationId,
+      senderId: userId,
+      text: message.text,
+      createdAt: message.createdAt.toISOString(),
+    });
+    if (delivered) {
+      this.realtime.emitToConversation(conversationId, REALTIME_EVENTS.messageDelivered, {
+        conversationId,
+        messageId: message.id,
+        deliveredAt: message.deliveredAt!.toISOString(),
+      });
+    }
 
     if (other) {
       await this.notifications.create(other.userId, 'message', { conversationId, messageId: message.id });
