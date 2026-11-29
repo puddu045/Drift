@@ -1,3 +1,4 @@
+import { cachedInbox } from '@/features/connections/preload';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -53,7 +54,7 @@ export function PublicProfileScreen({ userId }: Props) {
   const router = useRouter();
   const { t } = useTranslation();
   const { session } = useSession();
-  const [profile, setProfile] = useState<PublicProfile | null>(null);
+  const [profile, setProfile] = useState<PublicProfile | null>(() => session ? cachedInbox(session.user.id)?.profiles[userId] ?? null : null);
   const [thoughts, setThoughts] = useState<AuthoredThought[]>([]);
   const [reporting, setReporting] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);

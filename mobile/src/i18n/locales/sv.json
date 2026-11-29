@@ -1,6 +1,8 @@
 {
   "tabs.universe": "Universum",
   "tabs.destiny": "Öde",
+  "tabs.mySpace": "Min plats",
+  "mySpace.subtitle": "Ett litet hörn av universum som är ditt.",
   "tabs.create": "Skapa",
   "tabs.connections": "Kontakter",
   "welcome.tagline": "Nästa kapitel\nkan vara bara en främling bort.",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "God morgon",
   "universe.greetingAfternoon": "God eftermiddag",
   "universe.greetingEvening": "God kväll",
-  "universe.modeWorld": "Världen",
   "universe.modeMine": "Mina tankar",
   "universe.modeInteractions": "Mina interaktioner",
   "universe.subtitleWorld": "Vad tänker du på idag?",

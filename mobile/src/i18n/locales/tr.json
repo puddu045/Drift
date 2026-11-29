@@ -1,6 +1,8 @@
 {
   "tabs.universe": "Evren",
   "tabs.destiny": "Kader",
+  "tabs.mySpace": "Alanım",
+  "mySpace.subtitle": "Evrenin sana ait küçük bir köşesi.",
   "tabs.create": "Oluştur",
   "tabs.connections": "Bağlantılar",
   "welcome.tagline": "Bir sonraki bölüm\nsadece bir yabancı kadar uzakta olabilir.",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "Günaydın",
   "universe.greetingAfternoon": "İyi günler",
   "universe.greetingEvening": "İyi akşamlar",
-  "universe.modeWorld": "Dünya",
   "universe.modeMine": "Düşüncelerim",
   "universe.modeInteractions": "Etkileşimlerim",
   "universe.subtitleWorld": "Bugün aklında ne var?",

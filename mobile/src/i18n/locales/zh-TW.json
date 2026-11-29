@@ -1,6 +1,8 @@
 {
   "tabs.universe": "宇宙",
   "tabs.destiny": "命運",
+  "tabs.mySpace": "我的空間",
+  "mySpace.subtitle": "宇宙中專屬於你的一方小天地。",
   "tabs.create": "建立",
   "tabs.connections": "連結",
   "welcome.tagline": "下一章\n也許只隔著一個陌生人。",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "早安",
   "universe.greetingAfternoon": "午安",
   "universe.greetingEvening": "晚安",
-  "universe.modeWorld": "世界",
   "universe.modeMine": "我的想法",
   "universe.modeInteractions": "我的互動",
   "universe.subtitleWorld": "今天你在想什麼？",

@@ -1,7 +1,8 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs, useSegments } from 'expo-router';
 import { useSyncExternalStore } from 'react';
-import { ColorValue, StyleSheet, View } from 'react-native';
+import { ColorValue, StyleSheet, Text, View } from 'react-native';
 
 import { TopRightBar } from '@/components/TopRightBar';
 import { useSession } from '@/features/auth/SessionProvider';
@@ -51,33 +52,35 @@ function tabIcon(outlineName: IconName, filledName: IconName) {
 }
 
 export default function TabLayout() {
+  const insets = useSafeAreaInsets();
   const segments = useSegments();
+  const inChat = segments[segments.length - 1] === '[conversationId]';
   const { t } = useTranslation();
   const userId = useSession().session?.user.id;
   const unreadMessages = useUnreadMessageCount(userId);
   return (
     <View style={{ flex: 1 }}>
       <Tabs
+        safeAreaInsets={{ bottom: 0 }}
         screenOptions={({ route }) => ({
           headerShown: false,
-          tabBarStyle: {
+          tabBarStyle: inChat && route.name === 'connections' ? { display: 'none' } : {
             position: 'absolute',
             left: spacing.md,
             right: spacing.md,
-            bottom: spacing.md,
+            bottom: spacing.md + insets.bottom,
             height: 64,
             borderRadius: 28,
             borderTopWidth: 0,
             backgroundColor: route.name === 'destiny' ? 'rgba(255, 255, 255, 0.8)' : '#FCFAF9',
             boxShadow: '0px 4px 12px rgba(21,33,59,0.08)',
           },
+          tabBarLabelPosition: 'below-icon',
+          tabBarLabel: ({ children, color }) => (
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.label, { color }]}>{children}</Text>
+          ),
           tabBarActiveTintColor: colors.textPrimary,
           tabBarInactiveTintColor: colors.textPrimary,
-          tabBarLabelStyle: {
-            fontFamily: typography.fontFamily,
-            fontSize: typography.size.xs,
-            fontWeight: typography.weight.medium,
-          },
         })}
       >
         <Tabs.Screen
@@ -87,6 +90,10 @@ export default function TabLayout() {
         <Tabs.Screen
           name="destiny"
           options={{ title: t('tabs.destiny'), tabBarIcon: tabIcon('star-outline', 'star') }}
+        />
+        <Tabs.Screen
+          name="my-space"
+          options={{ title: t('tabs.mySpace'), tabBarIcon: tabIcon('person-circle-outline', 'person-circle-outline') }}
         />
         <Tabs.Screen
           name="create"
@@ -108,12 +115,13 @@ export default function TabLayout() {
           }}
         />
       </Tabs>
-      {segments[segments.length - 1] !== '[conversationId]' && <TopRightBar />}
+      {!inChat && <TopRightBar />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  label: { maxWidth: '100%', fontFamily: typography.fontFamily, fontSize: typography.size.xs, fontWeight: typography.weight.medium },
   iconWrap: {
     width: 36,
     height: 36,

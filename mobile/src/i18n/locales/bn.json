@@ -1,6 +1,8 @@
 {
   "tabs.universe": "মহাবিশ্ব",
   "tabs.destiny": "নিয়তি",
+  "tabs.mySpace": "আমার জগৎ",
+  "mySpace.subtitle": "মহাবিশ্বের ছোট্ট একটি কোণ, একান্তই তোমার।",
   "tabs.create": "তৈরি করুন",
   "tabs.connections": "সংযোগ",
   "welcome.tagline": "পরবর্তী অধ্যায়\nহয়তো কেবল একজন অপরিচিতের দূরত্বে।",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "শুভ সকাল",
   "universe.greetingAfternoon": "শুভ অপরাহ্ন",
   "universe.greetingEvening": "শুভ সন্ধ্যা",
-  "universe.modeWorld": "বিশ্ব",
   "universe.modeMine": "আমার চিন্তাভাবনা",
   "universe.modeInteractions": "আমার মিথস্ক্রিয়া",
   "universe.subtitleWorld": "আজ আপনার মনে কী আছে?",

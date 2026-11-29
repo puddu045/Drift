@@ -1,6 +1,8 @@
 {
   "tabs.universe": "ವಿಶ್ವ",
   "tabs.destiny": "ಹಣೆಬರಹ",
+  "tabs.mySpace": "ನನ್ನ ಜಾಗ",
+  "mySpace.subtitle": "ವಿಶ್ವದ ಒಂದು ಪುಟ್ಟ ಮೂಲೆ, ನಿಮಗಾಗಿಯೇ.",
   "tabs.create": "ರಚಿಸಿ",
   "tabs.connections": "ಸಂಪರ್ಕಗಳು",
   "welcome.tagline": "ಮುಂದಿನ ಅಧ್ಯಾಯ\nಒಬ್ಬ ಅಪರಿಚಿತರಷ್ಟೇ ದೂರದಲ್ಲಿರಬಹುದು.",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "ಶುಭೋದಯ",
   "universe.greetingAfternoon": "ಶುಭ ಮಧ್ಯಾಹ್ನ",
   "universe.greetingEvening": "ಶುಭ ಸಂಜೆ",
-  "universe.modeWorld": "ಜಗತ್ತು",
   "universe.modeMine": "ನನ್ನ ಆಲೋಚನೆಗಳು",
   "universe.modeInteractions": "ನನ್ನ ಸಂವಾದಗಳು",
   "universe.subtitleWorld": "ಇಂದು ನಿಮ್ಮ ಮನಸ್ಸಿನಲ್ಲಿ ಏನಿದೆ?",

@@ -1,6 +1,8 @@
 {
   "tabs.universe": "Wszechświat",
   "tabs.destiny": "Przeznaczenie",
+  "tabs.mySpace": "Moja strefa",
+  "mySpace.subtitle": "Mały zakątek wszechświata, który należy do ciebie.",
   "tabs.create": "Utwórz",
   "tabs.connections": "Połączenia",
   "welcome.tagline": "Następny rozdział\nmoże być oddalony o jednego nieznajomego.",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "Dzień dobry",
   "universe.greetingAfternoon": "Dzień dobry",
   "universe.greetingEvening": "Dobry wieczór",
-  "universe.modeWorld": "Świat",
   "universe.modeMine": "Moje myśli",
   "universe.modeInteractions": "Moje interakcje",
   "universe.subtitleWorld": "O czym dzisiaj myślisz?",

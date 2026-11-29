@@ -1,6 +1,8 @@
 {
   "tabs.universe": "બ્રહ્માંડ",
   "tabs.destiny": "નિયતિ",
+  "tabs.mySpace": "મારી જગ્યા",
+  "mySpace.subtitle": "બ્રહ્માંડનો એક નાનકડો ખૂણો જે તમારો છે.",
   "tabs.create": "બનાવો",
   "tabs.connections": "જોડાણો",
   "welcome.tagline": "આગામી પ્રકરણ\nકદાચ ફક્ત એક અજાણ્યા વ્યક્તિ જેટલું દૂર હોઈ શકે.",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "શુભ સવાર",
   "universe.greetingAfternoon": "શુભ બપોર",
   "universe.greetingEvening": "શુભ સાંજ",
-  "universe.modeWorld": "વિશ્વ",
   "universe.modeMine": "મારા વિચારો",
   "universe.modeInteractions": "મારી ક્રિયાપ્રતિક્રિયાઓ",
   "universe.subtitleWorld": "આજે તમારા મનમાં શું છે?",

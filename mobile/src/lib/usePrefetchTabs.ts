@@ -1,14 +1,12 @@
+import { loadMessages } from '@/features/messages/preload';
 import { useEffect } from 'react';
 
 import { preloadInbox } from '@/features/connections/preload';
 import { preloadDestiny } from '@/features/destiny/preload';
-import { listThoughts } from '@/features/thoughts/api';
+import { loadFeed, MODE_CACHE_KEYS } from '@/features/universe/feed';
 
 import { setCached } from './prefetchCache';
 
-export const PREFETCH_KEYS = {
-  universeWorld: 'universe:world',
-} as const;
 
 /**
  * Warms each tab's first-load data right after sign-in, so switching to a
@@ -24,19 +22,24 @@ export function usePrefetchTabs(userId?: string) {
     if (!userId) return;
     let cancelled = false;
 
-    listThoughts()
-      .then((result) => {
-        // Shape matches UniverseScreen's per-mode cache (ModeData) — "World"
-        // has no notified-reply tracking, unlike "My Thoughts".
-        if (!cancelled) {
-          setCached(PREFETCH_KEYS.universeWorld, { thoughts: result.thoughts, notifiedIds: new Set<string>() });
-        }
-      })
-      .catch(() => {});
+    for (const mode of ['world', 'mine', 'interactions'] as const) {
+      loadFeed(mode, userId).then(result => {
+        if (!cancelled) setCached(MODE_CACHE_KEYS[mode] + ':' + userId, result);
+      }).catch(() => {});
+    }
 
     void preloadDestiny(userId).catch(() => {});
 
-    void preloadInbox(userId).catch(() => {});
+    void preloadInbox(userId).then(async inbox => {
+      const chats = inbox.connections.slice();
+      async function warmChats(id: string) {
+        while (!cancelled && chats.length) {
+          const conversation = chats.shift()?.conversationId;
+          if (conversation) await loadMessages(id, conversation).catch(() => {});
+        }
+      }
+      await Promise.all(Array.from({ length: Math.min(3, chats.length) }, () => warmChats(userId)));
+    }).catch(() => {});
 
     return () => {
       cancelled = true;

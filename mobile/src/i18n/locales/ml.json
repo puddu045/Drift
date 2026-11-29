@@ -1,6 +1,8 @@
 {
   "tabs.universe": "പ്രപഞ്ചം",
   "tabs.destiny": "വിധി",
+  "tabs.mySpace": "എന്റെ ഇടം",
+  "mySpace.subtitle": "പ്രപഞ്ചത്തിൽ നിങ്ങൾക്കായി ഒരു കൊച്ചിടം.",
   "tabs.create": "സൃഷ്ടിക്കുക",
   "tabs.connections": "കണക്ഷനുകൾ",
   "welcome.tagline": "അടുത്ത അധ്യായം\nഒരു അപരിചിതൻ മാത്രം അകലെയായിരിക്കാം.",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "സുപ്രഭാതം",
   "universe.greetingAfternoon": "ശുഭ ഉച്ച",
   "universe.greetingEvening": "ശുഭ സായാഹ്നം",
-  "universe.modeWorld": "ലോകം",
   "universe.modeMine": "എന്റെ ചിന്തകൾ",
   "universe.modeInteractions": "എന്റെ ഇടപെടലുകൾ",
   "universe.subtitleWorld": "ഇന്ന് നിങ്ങളുടെ മനസ്സിൽ എന്താണ്?",

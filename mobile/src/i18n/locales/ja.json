@@ -1,6 +1,8 @@
 {
   "tabs.universe": "ユニバース",
   "tabs.destiny": "デスティニー",
+  "tabs.mySpace": "マイスペース",
+  "mySpace.subtitle": "宇宙の片隅にある、あなただけの場所。",
   "tabs.create": "作成",
   "tabs.connections": "コネクション",
   "welcome.tagline": "次の章は\nたった一人の知らない人の先にあるかもしれない。",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "おはようございます",
   "universe.greetingAfternoon": "こんにちは",
   "universe.greetingEvening": "こんばんは",
-  "universe.modeWorld": "ワールド",
   "universe.modeMine": "自分の思考",
   "universe.modeInteractions": "自分の関わり",
   "universe.subtitleWorld": "今日は何を考えていますか？",

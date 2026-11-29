@@ -1,6 +1,8 @@
 {
   "tabs.universe": "Universo",
   "tabs.destiny": "Destino",
+  "tabs.mySpace": "Mi espacio",
+  "mySpace.subtitle": "Un pequeño rincón del universo que es tuyo.",
   "tabs.create": "Crear",
   "tabs.connections": "Conexiones",
   "welcome.tagline": "El próximo capítulo\npodría estar a un desconocido de distancia.",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "Buenos días",
   "universe.greetingAfternoon": "Buenas tardes",
   "universe.greetingEvening": "Buenas noches",
-  "universe.modeWorld": "Mundo",
   "universe.modeMine": "Mis pensamientos",
   "universe.modeInteractions": "Mis interacciones",
   "universe.subtitleWorld": "¿Qué tienes en mente hoy?",

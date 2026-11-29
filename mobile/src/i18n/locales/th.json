@@ -1,6 +1,8 @@
 {
   "tabs.universe": "จักรวาล",
   "tabs.destiny": "โชคชะตา",
+  "tabs.mySpace": "พื้นที่ของฉัน",
+  "mySpace.subtitle": "มุมเล็ก ๆ ในจักรวาลที่เป็นของคุณ",
   "tabs.create": "สร้าง",
   "tabs.connections": "การเชื่อมต่อ",
   "welcome.tagline": "บทต่อไป\nอาจอยู่ไม่ไกลไปกว่าคนแปลกหน้าคนหนึ่ง",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "สวัสดีตอนเช้า",
   "universe.greetingAfternoon": "สวัสดีตอนบ่าย",
   "universe.greetingEvening": "สวัสดีตอนเย็น",
-  "universe.modeWorld": "โลก",
   "universe.modeMine": "ความคิดของฉัน",
   "universe.modeInteractions": "การมีส่วนร่วมของฉัน",
   "universe.subtitleWorld": "วันนี้คุณคิดอะไรอยู่?",

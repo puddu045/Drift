@@ -1,46 +1,80 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
-import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { MaterialIcons } from "@expo/vector-icons";
+import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 
-import { Avatar } from '@/components/Avatar';
-import { LanguagePickerModal } from '@/components/LanguagePickerModal';
-import { ScreenContainer } from '@/components/ScreenContainer';
-import { SendButton } from '@/components/SendButton';
-import { useSession } from '@/features/auth/SessionProvider';
-import { blockUser, unblockUser } from '@/features/blocks/api';
-import { cachedInbox, preloadInbox } from '@/features/connections/preload';
-import { getPublicProfile, PublicProfile } from '@/features/profile/api';
-import { emitTyping, joinConversation, leaveConversation, onReconnect, onRealtimeEvent } from '@/features/realtime/socket';
-import type { MessageCreatedEvent, MessageDeliveredEvent, MessageReadEvent, TypingEvent } from '@/features/realtime/events';
-import { REALTIME_EVENTS } from '@/features/realtime/events';
-import { reportTarget } from '@/features/thoughts/api';
-import { REPORT_REASONS } from '@/features/thoughts/reportReasons';
-import { useTranslation } from '@/i18n';
-import { ApiError } from '@/lib/api';
-import { generateClientId } from '@/lib/clientId';
-import { confirmAction } from '@/lib/confirm';
-import { useTranslatable } from '@/lib/useTranslatable';
-import { colors, spacing, typography } from '@/theme';
+import { Avatar } from "@/components/Avatar";
+import { LanguagePickerModal } from "@/components/LanguagePickerModal";
+import { ScreenContainer } from "@/components/ScreenContainer";
+import { SendButton } from "@/components/SendButton";
+import { useSession } from "@/features/auth/SessionProvider";
+import { blockUser, unblockUser } from "@/features/blocks/api";
+import { cachedInbox, preloadInbox } from "@/features/connections/preload";
+import { getPublicProfile, PublicProfile } from "@/features/profile/api";
+import {
+  emitTyping,
+  joinConversation,
+  leaveConversation,
+  onReconnect,
+  onRealtimeEvent,
+} from "@/features/realtime/socket";
+import type {
+  MessageCreatedEvent,
+  MessageDeliveredEvent,
+  MessageReadEvent,
+  TypingEvent,
+} from "@/features/realtime/events";
+import { REALTIME_EVENTS } from "@/features/realtime/events";
+import { reportTarget } from "@/features/thoughts/api";
+import { REPORT_REASONS } from "@/features/thoughts/reportReasons";
+import { useTranslation } from "@/i18n";
+import { ApiError } from "@/lib/api";
+import { generateClientId } from "@/lib/clientId";
+import { confirmAction } from "@/lib/confirm";
+import { useTranslatable } from "@/lib/useTranslatable";
+import { colors, spacing, typography } from "@/theme";
 
-import { listMessages, markConversationRead, Message, sendMessage, translateMessage } from './api';
+import { cachedMessages, loadMessages } from "./preload";
+import {
+  markConversationRead,
+  Message,
+  sendMessage,
+  translateMessage,
+} from "./api";
 
-type Status = 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
+type Status = "sending" | "sent" | "delivered" | "read" | "failed";
 type ChatMessage = Message & { clientId?: string; status: Status };
 
 // Never downgraded — a later event can only move a message's status
 // forward (sending → sent → delivered → read), since delivery/read
 // confirmations can arrive in either order relative to the REST response.
-const STATUS_RANK: Record<Status, number> = { sending: 0, sent: 1, delivered: 2, read: 3, failed: 0 };
+const STATUS_RANK: Record<Status, number> = {
+  sending: 0,
+  sent: 1,
+  delivered: 2,
+  read: 3,
+  failed: 0,
+};
 function mergeStatus(previous: Status, next: Status): Status {
   return STATUS_RANK[next] >= STATUS_RANK[previous] ? next : previous;
 }
 
-function statusFromServer(message: Message, userId: string | undefined): Status {
-  if (message.senderId !== userId) return 'sent';
-  if (message.readAt) return 'read';
-  if (message.deliveredAt) return 'delivered';
-  return 'sent';
+function statusFromServer(
+  message: Message,
+  userId: string | undefined,
+): Status {
+  if (message.senderId !== userId) return "sent";
+  if (message.readAt) return "read";
+  if (message.deliveredAt) return "delivered";
+  return "sent";
 }
 
 const TYPING_EXPIRY_MS = 5000;
@@ -48,55 +82,88 @@ const TYPING_EMIT_THROTTLE_MS = 2000;
 
 export function ChatScreen({ conversationId }: { conversationId: string }) {
   const router = useRouter();
-  const { t } = useTranslation();
   const navigation = useNavigation();
+  const { t } = useTranslation();
+  const requestVersion = useRef(0);
   const { session } = useSession();
   const userId = session?.user.id;
   const inbox = userId ? cachedInbox(userId) : undefined;
-  const peerId = inbox?.connections.find(c => c.conversationId === conversationId)?.otherUserId;
+  const peerId = inbox?.connections.find(
+    (c) => c.conversationId === conversationId,
+  )?.otherUserId;
   const cachedPeer = peerId ? inbox?.profiles[peerId] : undefined;
-  const [resolved, setResolved] = useState<{ key: string; profile: PublicProfile }>();
-  const key = userId + '/' + conversationId;
-  const peer = cachedPeer ?? (resolved?.key === key ? resolved.profile : undefined);
-  const otherUserId = peerId ?? null;
+  const [resolved, setResolved] = useState<{
+    key: string;
+    profile: PublicProfile;
+  }>();
+  const key = userId + "/" + conversationId;
+  const peer =
+    cachedPeer ?? (resolved?.key === key ? resolved.profile : undefined);
+  const otherUserId = peerId ?? peer?.userId ?? null;
   const [isBlocked, setIsBlocked] = useState(
-    () => inbox?.connections.find(c => c.conversationId === conversationId)?.isBlocked ?? false,
+    () =>
+      inbox?.connections.find((c) => c.conversationId === conversationId)
+        ?.isBlocked ?? false,
   );
   useEffect(() => {
     if (!userId || cachedPeer) return;
     let active = true;
     async function load(id: string) {
       const data = await preloadInbox(id);
-      const other = data.connections.find(c => c.conversationId === conversationId)?.otherUserId
-        ?? data.summaries[conversationId]?.otherUserId;
+      const other =
+        data.connections.find((c) => c.conversationId === conversationId)
+          ?.otherUserId ?? data.summaries[conversationId]?.otherUserId;
       if (!other) return;
-      const profile = data.profiles[other] ?? await getPublicProfile(other);
+      const profile = data.profiles[other] ?? (await getPublicProfile(other));
       if (active) setResolved({ key, profile });
     }
     void load(userId).catch(() => {});
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [userId, conversationId, cachedPeer, key]);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [text, setText] = useState('');
+  const [messages, setMessages] = useState<ChatMessage[]>(() => {
+    if (!userId) return [];
+    const cached = cachedMessages(userId, conversationId);
+    return cached
+      ? cached.map((m) => ({ ...m, status: statusFromServer(m, userId) }))
+      : [];
+  });
+  const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [peerTyping, setPeerTyping] = useState(false);
 
-  const refresh = useCallback(() => {
-    listMessages(conversationId).then((result) => {
-      setMessages((prev) => {
-        // Keep any not-yet-confirmed optimistic sends that a full refetch
-        // wouldn't know about yet — everything else comes from the server.
-        const pending = prev.filter((m) => m.status === 'sending' || m.status === 'failed');
-        const fromServer: ChatMessage[] = result.messages
-          .slice()
-          .reverse()
-          .map((m) => ({ ...m, status: statusFromServer(m, userId) }));
-        return [...fromServer, ...pending.filter((p) => !fromServer.some((m) => m.clientId === p.clientId))];
-      });
-    });
-  }, [conversationId, userId]);
+  const refresh = useCallback(
+    (force = false) => {
+      if (!userId) return;
+      const version = ++requestVersion.current;
+      loadMessages(userId, conversationId, force)
+        .then((items) => {
+          if (version !== requestVersion.current) return;
+          setMessages((prev) => {
+            // Keep any not-yet-confirmed optimistic sends that a full refetch
+            // wouldn't know about yet — everything else comes from the server.
+            const pendingLocal = prev.filter(
+              (m) => m.status === "sending" || m.status === "failed",
+            );
+            const fromServer: ChatMessage[] = items.map((m) => ({
+              ...m,
+              status: statusFromServer(m, userId),
+            }));
+            return [
+              ...fromServer,
+              ...pendingLocal.filter(
+                (p) => !fromServer.some((m) => m.clientId === p.clientId),
+              ),
+            ];
+          });
+        })
+        .catch(() => {});
+    },
+    [conversationId, userId],
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -106,14 +173,20 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
       // check below — don't rely on stale data. Historical/initial load and
       // a manual-refresh fallback stay on REST; live updates while this
       // screen is open come from the socket subscriptions below.
-      markConversationRead(conversationId).catch(() => {});
       if (userId) {
-        preloadInbox(userId, true)
+        markConversationRead(conversationId)
+          .then(() => preloadInbox(userId, true))
           .then((data) => {
-            setIsBlocked(data.connections.find((c) => c.conversationId === conversationId)?.isBlocked ?? false);
+            setIsBlocked(
+              data.connections.find((c) => c.conversationId === conversationId)
+                ?.isBlocked ?? false,
+            );
           })
           .catch(() => {});
       }
+      return () => {
+        requestVersion.current++;
+      };
     }, [refresh, conversationId, userId]),
   );
 
@@ -122,7 +195,7 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
   useFocusEffect(
     useCallback(() => {
       const parent = navigation.getParent();
-      parent?.setOptions({ tabBarStyle: { display: 'none' } });
+      parent?.setOptions({ tabBarStyle: { display: "none" } });
       return () => parent?.setOptions({ tabBarStyle: undefined });
     }, [navigation]),
   );
@@ -137,65 +210,93 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
     void joinConversation(conversationId);
 
     const unsubscribers = [
-      onRealtimeEvent<MessageCreatedEvent>(REALTIME_EVENTS.messageCreated, (event) => {
-        if (event.conversationId !== conversationId) return;
-        setMessages((prev) => {
-          const idx = prev.findIndex((m) => (event.clientId && m.clientId === event.clientId) || m.id === event.id);
-          const status: Status = event.senderId === userId ? 'sent' : 'sent';
-          if (idx === -1) {
-            const incoming: ChatMessage = {
+      onRealtimeEvent<MessageCreatedEvent>(
+        REALTIME_EVENTS.messageCreated,
+        (event) => {
+          if (event.conversationId !== conversationId) return;
+          setMessages((prev) => {
+            const idx = prev.findIndex(
+              (m) =>
+                (event.clientId && m.clientId === event.clientId) ||
+                m.id === event.id,
+            );
+            const status: Status = event.senderId === userId ? "sent" : "sent";
+            if (idx === -1) {
+              const incoming: ChatMessage = {
+                id: event.id,
+                conversationId: event.conversationId,
+                senderId: event.senderId,
+                text: event.text,
+                createdAt: event.createdAt,
+                deliveredAt: null,
+                readAt: null,
+                clientId: event.clientId,
+                status,
+              };
+              const next = [...prev, incoming];
+              next.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+              return next;
+            }
+            const next = prev.slice();
+            next[idx] = {
+              ...next[idx],
               id: event.id,
-              conversationId: event.conversationId,
-              senderId: event.senderId,
               text: event.text,
               createdAt: event.createdAt,
-              deliveredAt: null,
-              readAt: null,
-              clientId: event.clientId,
-              status,
+              status: mergeStatus(next[idx].status, status),
             };
-            const next = [...prev, incoming];
-            next.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
             return next;
-          }
-          const next = prev.slice();
-          next[idx] = {
-            ...next[idx],
-            id: event.id,
-            text: event.text,
-            createdAt: event.createdAt,
-            status: mergeStatus(next[idx].status, status),
-          };
-          return next;
-        });
-        if (event.senderId !== userId) markConversationRead(conversationId).catch(() => {});
-      }),
-      onRealtimeEvent<MessageDeliveredEvent>(REALTIME_EVENTS.messageDelivered, (event) => {
-        if (event.conversationId !== conversationId) return;
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.id === event.messageId
-              ? { ...m, deliveredAt: event.deliveredAt, status: mergeStatus(m.status, 'delivered') }
-              : m,
-          ),
-        );
-      }),
-      onRealtimeEvent<MessageReadEvent>(REALTIME_EVENTS.messageRead, (event) => {
-        if (event.conversationId !== conversationId || event.readerId === userId) return;
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.senderId === userId && m.createdAt <= event.readAt
-              ? { ...m, readAt: event.readAt, status: mergeStatus(m.status, 'read') }
-              : m,
-          ),
-        );
-      }),
+          });
+          if (event.senderId !== userId)
+            markConversationRead(conversationId).catch(() => {});
+        },
+      ),
+      onRealtimeEvent<MessageDeliveredEvent>(
+        REALTIME_EVENTS.messageDelivered,
+        (event) => {
+          if (event.conversationId !== conversationId) return;
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === event.messageId
+                ? {
+                    ...m,
+                    deliveredAt: event.deliveredAt,
+                    status: mergeStatus(m.status, "delivered"),
+                  }
+                : m,
+            ),
+          );
+        },
+      ),
+      onRealtimeEvent<MessageReadEvent>(
+        REALTIME_EVENTS.messageRead,
+        (event) => {
+          if (
+            event.conversationId !== conversationId ||
+            event.readerId === userId
+          )
+            return;
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.senderId === userId && m.createdAt <= event.readAt
+                ? {
+                    ...m,
+                    readAt: event.readAt,
+                    status: mergeStatus(m.status, "read"),
+                  }
+                : m,
+            ),
+          );
+        },
+      ),
       onRealtimeEvent<TypingEvent>(REALTIME_EVENTS.typingStarted, (event) => {
-        if (event.conversationId !== conversationId || event.userId === userId) return;
+        if (event.conversationId !== conversationId || event.userId === userId)
+          return;
         setPeerTyping(true);
       }),
       onRealtimeEvent<TypingEvent>(REALTIME_EVENTS.typingStopped, (event) => {
-        if (event.conversationId !== conversationId || event.userId === userId) return;
+        if (event.conversationId !== conversationId || event.userId === userId)
+          return;
         setPeerTyping(false);
       }),
       // The room rejoin after a reconnect happens automatically inside
@@ -220,12 +321,17 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
   }, [peerTyping]);
 
   const lastTypingEmitRef = useRef(0);
-  const typingStopTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const typingStopTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
   const onChangeText = (value: string) => {
     setText(value);
     if (isBlocked) return;
     const now = Date.now();
-    if (value.trim() && now - lastTypingEmitRef.current > TYPING_EMIT_THROTTLE_MS) {
+    if (
+      value.trim() &&
+      now - lastTypingEmitRef.current > TYPING_EMIT_THROTTLE_MS
+    ) {
       emitTyping(conversationId, true);
       lastTypingEmitRef.current = now;
     }
@@ -249,7 +355,7 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
         deliveredAt: null,
         readAt: null,
         clientId,
-        status: 'sending',
+        status: "sending",
       },
     ]);
     sendMessage(conversationId, body, clientId)
@@ -258,19 +364,30 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
           const idx = prev.findIndex((m) => m.clientId === clientId);
           if (idx === -1) return prev;
           const next = prev.slice();
-          next[idx] = { ...real, clientId, status: mergeStatus(next[idx].status === 'sending' ? 'sent' : next[idx].status, statusFromServer(real, userId)) };
+          next[idx] = {
+            ...real,
+            clientId,
+            status: mergeStatus(
+              next[idx].status === "sending" ? "sent" : next[idx].status,
+              statusFromServer(real, userId),
+            ),
+          };
           return next;
         });
       })
       .catch(() => {
-        setMessages((prev) => prev.map((m) => (m.clientId === clientId ? { ...m, status: 'failed' } : m)));
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.clientId === clientId ? { ...m, status: "failed" } : m,
+          ),
+        );
       });
   };
 
   const onSend = async () => {
     const body = text.trim();
     if (!body || !userId) return;
-    setText('');
+    setText("");
     clearTimeout(typingStopTimerRef.current);
     emitTyping(conversationId, false);
     lastTypingEmitRef.current = 0;
@@ -284,37 +401,59 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
 
   const onRetry = (message: ChatMessage) => {
     if (!message.clientId) return;
-    setMessages((prev) => prev.map((m) => (m.clientId === message.clientId ? { ...m, status: 'sending' } : m)));
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.clientId === message.clientId ? { ...m, status: "sending" } : m,
+      ),
+    );
     sendMessage(conversationId, message.text, message.clientId)
       .then((real) => {
         setMessages((prev) =>
-          prev.map((m) => (m.clientId === message.clientId ? { ...real, clientId: message.clientId, status: statusFromServer(real, userId) } : m)),
+          prev.map((m) =>
+            m.clientId === message.clientId
+              ? {
+                  ...real,
+                  clientId: message.clientId,
+                  status: statusFromServer(real, userId),
+                }
+              : m,
+          ),
         );
       })
       .catch(() => {
-        setMessages((prev) => prev.map((m) => (m.clientId === message.clientId ? { ...m, status: 'failed' } : m)));
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.clientId === message.clientId ? { ...m, status: "failed" } : m,
+          ),
+        );
       });
   };
 
   const onReportChat = async (reason: string) => {
     if (!otherUserId) return;
     setReporting(false);
-    const confirmed = await confirmAction('Report this chat?', `Reason: ${reason}. This can't be undone.`, 'Report');
+    const confirmed = await confirmAction(
+      "Report this chat?",
+      `Reason: ${reason}. This can't be undone.`,
+      "Report",
+    );
     if (!confirmed) return;
     try {
-      await reportTarget('profile', otherUserId, reason);
-      setActionMessage('Report sent.');
+      await reportTarget("profile", otherUserId, reason);
+      setActionMessage("Report sent.");
     } catch (err) {
-      setActionMessage(err instanceof ApiError ? err.message : 'Could not send the report.');
+      setActionMessage(
+        err instanceof ApiError ? err.message : "Could not send the report.",
+      );
     }
   };
 
   const onBlockUser = async () => {
     if (!otherUserId) return;
     const confirmed = await confirmAction(
-      'Block this user?',
-      'You won’t be able to message each other until you unblock them. You can still see this conversation, and unblock them later from your profile.',
-      'Block',
+      "Block this user?",
+      "You won’t be able to message each other until you unblock them. You can still see this conversation, and unblock them later from your profile.",
+      "Block",
     );
     if (!confirmed) return;
     await blockUser(otherUserId);
@@ -332,43 +471,96 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
   return (
     <ScreenContainer background="haze">
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} accessibilityLabel={t('common.back')}>
+        <Pressable
+          accessibilityRole="button"
+          style={styles.backTarget}
+          onPress={() =>
+            router.canGoBack()
+              ? router.back()
+              : router.replace("/(tabs)/connections")
+          }
+          accessibilityLabel={t("common.back")}
+        >
           <Text style={styles.back}>‹</Text>
         </Pressable>
-        <Avatar name={peer?.displayName} photoUrl={peer?.photoUrl} size={38} />
-        <Text numberOfLines={1} style={styles.peerName}>{peer?.displayName ?? t('connections.someone')}</Text>
+        <Pressable
+          accessibilityRole="button"
+          disabled={!otherUserId}
+          style={styles.peerTarget}
+          onPress={() =>
+            otherUserId &&
+            router.push({
+              pathname: "/profiles/[userId]",
+              params: { userId: otherUserId },
+            })
+          }
+        >
+          <Avatar
+            name={peer?.displayName}
+            photoUrl={peer?.photoUrl}
+            size={38}
+          />
+          <Text numberOfLines={1} style={styles.peerName}>
+            {peer?.displayName ?? t("connections.someone")}
+          </Text>
+        </Pressable>
         {otherUserId && (
           <View style={styles.headerActions}>
-            <Pressable onPress={() => setReporting((v) => !v)} accessibilityLabel="Report this chat">
+            <Pressable
+              onPress={() => setReporting((v) => !v)}
+              accessibilityLabel="Report this chat"
+            >
               <Text style={styles.headerActionLabel}>Report</Text>
             </Pressable>
             {isBlocked ? (
-              <Pressable onPress={onUnblockUser} accessibilityLabel="Unblock this user">
+              <Pressable
+                onPress={onUnblockUser}
+                accessibilityLabel="Unblock this user"
+              >
                 <Text style={styles.headerActionLabel}>Unblock</Text>
               </Pressable>
             ) : (
-              <Pressable onPress={onBlockUser} accessibilityLabel="Block this user">
-                <Text style={[styles.headerActionLabel, styles.headerActionDanger]}>Block</Text>
+              <Pressable
+                onPress={onBlockUser}
+                accessibilityLabel="Block this user"
+              >
+                <Text
+                  style={[styles.headerActionLabel, styles.headerActionDanger]}
+                >
+                  Block
+                </Text>
               </Pressable>
             )}
           </View>
         )}
       </View>
-      {isBlocked && <Text style={styles.blockedNote}>You can’t message each other right now.</Text>}
+      {isBlocked && (
+        <Text style={styles.blockedNote}>
+          You can’t message each other right now.
+        </Text>
+      )}
       {!isBlocked && peerTyping && (
-        <Text style={styles.typingNote}>{(peer?.displayName ?? t('connections.someone')) + ' is typing…'}</Text>
+        <Text style={styles.typingNote}>
+          {(peer?.displayName ?? t("connections.someone")) + " is typing…"}
+        </Text>
       )}
 
       {reporting && (
         <View style={styles.reportReasons}>
           {REPORT_REASONS.map((reason) => (
-            <Pressable key={reason} style={styles.reportReasonPill} onPress={() => onReportChat(reason)}>
+            <Pressable
+              key={reason}
+              style={styles.reportReasonPill}
+              onPress={() => onReportChat(reason)}
+            >
               <Text style={styles.reportReasonLabel}>{reason}</Text>
             </Pressable>
           ))}
         </View>
       )}
-      {actionMessage && <Text style={styles.actionMessage}>{actionMessage}</Text>}
+      {actionMessage && (
+        <Text style={styles.actionMessage}>{actionMessage}</Text>
+      )}
 
       <FlatList
         style={styles.list}
@@ -390,11 +582,14 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
           style={styles.input}
           value={text}
           onChangeText={onChangeText}
-          placeholder={isBlocked ? 'Messaging is unavailable' : 'Message...'}
+          placeholder={isBlocked ? "Messaging is unavailable" : "Message..."}
           placeholderTextColor={colors.textSecondary}
           editable={!isBlocked}
         />
-        <SendButton onPress={onSend} disabled={isBlocked || sending || !text.trim()} />
+        <SendButton
+          onPress={onSend}
+          disabled={isBlocked || sending || !text.trim()}
+        />
       </View>
     </ScreenContainer>
   );
@@ -411,7 +606,9 @@ function MessageBubble({
   conversationId: string;
   onRetry: (message: ChatMessage) => void;
 }) {
-  const translation = useTranslatable(() => translateMessage(conversationId, message.id));
+  const translation = useTranslatable(() =>
+    translateMessage(conversationId, message.id),
+  );
 
   if (isMine) {
     return (
@@ -419,8 +616,11 @@ function MessageBubble({
         <View style={[styles.bubble, styles.bubbleMine]}>
           <Text style={[styles.bubbleText, styles.myText]}>{message.text}</Text>
         </View>
-        {message.status === 'failed' ? (
-          <Pressable onPress={() => onRetry(message)} accessibilityLabel="Retry sending this message">
+        {message.status === "failed" ? (
+          <Pressable
+            onPress={() => onRetry(message)}
+            accessibilityLabel="Retry sending this message"
+          >
             <Text style={styles.statusFailed}>Failed · tap to retry</Text>
           </Pressable>
         ) : (
@@ -434,7 +634,9 @@ function MessageBubble({
     <View style={styles.theirsWrap}>
       <View style={styles.theirsRow}>
         <View style={[styles.bubble, styles.bubbleTheirs]}>
-          <Text style={styles.bubbleText}>{translation.text ?? message.text}</Text>
+          <Text style={styles.bubbleText}>
+            {translation.text ?? message.text}
+          </Text>
         </View>
         <Pressable
           style={styles.translateIconButton}
@@ -442,10 +644,10 @@ function MessageBubble({
           disabled={translation.loading}
           accessibilityLabel={
             translation.loading
-              ? 'Translating…'
+              ? "Translating…"
               : translation.showingTranslation
-                ? 'Show original'
-                : 'Translate'
+                ? "Show original"
+                : "Translate"
           }
         >
           {translation.loading ? (
@@ -455,7 +657,9 @@ function MessageBubble({
           )}
         </Pressable>
       </View>
-      {translation.error && <Text style={styles.translateError}>{translation.error}</Text>}
+      {translation.error && (
+        <Text style={styles.translateError}>{translation.error}</Text>
+      )}
 
       {translation.needsLanguage && (
         <LanguagePickerModal
@@ -469,24 +673,42 @@ function MessageBubble({
 }
 
 const STATUS_LABEL: Record<Status, string> = {
-  sending: 'Sending…',
-  sent: 'Sent',
-  delivered: 'Delivered',
-  read: 'Read',
-  failed: '',
+  sending: "Sending…",
+  sent: "Sent",
+  delivered: "Delivered",
+  read: "Read",
+  failed: "",
 };
 
 const styles = StyleSheet.create({
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
     minHeight: 56,
   },
-  peerName: { flex: 1, fontSize: typography.size.md, color: colors.textPrimary, fontWeight: '600' },
+  backTarget: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  peerTarget: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: "row",
+    gap: spacing.sm,
+    alignItems: "center",
+  },
+  peerName: {
+    flex: 1,
+    fontSize: typography.size.md,
+    color: colors.textPrimary,
+    fontWeight: "600",
+  },
   back: {
     fontFamily: typography.fontFamily,
     fontSize: typography.size.md,
@@ -494,7 +716,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   headerActions: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: spacing.md,
   },
   headerActionLabel: {
@@ -507,8 +729,8 @@ const styles = StyleSheet.create({
     color: colors.danger,
   },
   reportReasons: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
@@ -555,34 +777,36 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   bubble: {
-    maxWidth: '80%',
+    maxWidth: "80%",
     borderRadius: 16,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     marginBottom: spacing.xs,
   },
   bubbleMine: {
-    alignSelf: 'flex-end',
-    backgroundColor: '#354E76',
+    alignSelf: "flex-end",
+    backgroundColor: "#354E76",
     borderBottomRightRadius: 6,
     marginBottom: 0,
   },
   bubbleTheirs: {
+    flexShrink: 1,
+    minWidth: 0,
     marginBottom: 0,
-    backgroundColor: '#FFFCFA',
+    backgroundColor: "#FFFCFA",
     borderBottomLeftRadius: 6,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.7)',
+    borderColor: "rgba(255, 255, 255, 0.7)",
   },
-  myText: { color: 'white' },
+  myText: { color: "white" },
   bubbleText: {
     fontFamily: typography.fontFamily,
     fontSize: typography.size.md,
     color: colors.textPrimary,
   },
   mineWrap: {
-    alignSelf: 'flex-end',
-    alignItems: 'flex-end',
+    alignSelf: "flex-end",
+    alignItems: "flex-end",
     marginBottom: spacing.xs,
   },
   statusLabel: {
@@ -598,15 +822,16 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   theirsWrap: {
-    alignSelf: 'flex-start',
+    alignSelf: "stretch",
     marginBottom: spacing.xs,
   },
   theirsRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
+    flexDirection: "row",
+    alignItems: "flex-end",
     gap: 6,
   },
   translateIconButton: {
+    flexShrink: 0,
     padding: 4,
   },
   translateError: {
@@ -615,19 +840,19 @@ const styles = StyleSheet.create({
     color: colors.danger,
   },
   inputRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    alignItems: 'center',
+    alignItems: "center",
   },
   input: {
     flex: 1,
     minHeight: 44,
-    backgroundColor: '#FFFCFA',
+    backgroundColor: "#FFFCFA",
     borderRadius: 22,
     borderWidth: 1.5,
-    borderColor: 'rgba(21, 33, 59, 0.3)',
+    borderColor: "rgba(21, 33, 59, 0.3)",
     paddingHorizontal: spacing.md,
     color: colors.textPrimary,
     fontFamily: typography.fontFamily,

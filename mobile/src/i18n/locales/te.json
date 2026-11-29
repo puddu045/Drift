@@ -1,6 +1,8 @@
 {
   "tabs.universe": "విశ్వం",
   "tabs.destiny": "విధి",
+  "tabs.mySpace": "నా చోటు",
+  "mySpace.subtitle": "విశ్వంలో మీకంటూ ఒక చిన్న చోటు.",
   "tabs.create": "సృష్టించు",
   "tabs.connections": "కనెక్షన్‌లు",
   "welcome.tagline": "తదుపరి అధ్యాయం\nఒక అపరిచితుడి దూరంలో ఉండవచ్చు.",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "శుభోదయం",
   "universe.greetingAfternoon": "శుభ మధ్యాహ్నం",
   "universe.greetingEvening": "శుభ సాయంత్రం",
-  "universe.modeWorld": "ప్రపంచం",
   "universe.modeMine": "నా ఆలోచనలు",
   "universe.modeInteractions": "నా పరస్పర చర్యలు",
   "universe.subtitleWorld": "ఈరోజు మీ మనసులో ఏముంది?",

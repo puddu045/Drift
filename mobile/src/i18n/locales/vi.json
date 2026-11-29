@@ -1,6 +1,8 @@
 {
   "tabs.universe": "Vũ trụ",
   "tabs.destiny": "Định mệnh",
+  "tabs.mySpace": "Góc của tôi",
+  "mySpace.subtitle": "Một góc nhỏ trong vũ trụ dành riêng cho bạn.",
   "tabs.create": "Tạo",
   "tabs.connections": "Kết nối",
   "welcome.tagline": "Chương tiếp theo\ncó thể chỉ cách một người lạ.",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "Chào buổi sáng",
   "universe.greetingAfternoon": "Chào buổi chiều",
   "universe.greetingEvening": "Chào buổi tối",
-  "universe.modeWorld": "Thế giới",
   "universe.modeMine": "Suy nghĩ của tôi",
   "universe.modeInteractions": "Tương tác của tôi",
   "universe.subtitleWorld": "Hôm nay bạn đang nghĩ gì?",

@@ -1,6 +1,8 @@
 {
   "tabs.universe": "ਬ੍ਰਹਿਮੰਡ",
   "tabs.destiny": "ਨਿਯਤੀ",
+  "tabs.mySpace": "ਮੇਰੀ ਥਾਂ",
+  "mySpace.subtitle": "ਬ੍ਰਹਿਮੰਡ ਦਾ ਇੱਕ ਨਿੱਕਾ ਜਿਹਾ ਕੋਨਾ, ਸਿਰਫ਼ ਤੁਹਾਡਾ।",
   "tabs.create": "ਬਣਾਓ",
   "tabs.connections": "ਕਨੈਕਸ਼ਨ",
   "welcome.tagline": "ਅਗਲਾ ਅਧਿਆਇ\nਸ਼ਾਇਦ ਸਿਰਫ਼ ਇੱਕ ਅਜਨਬੀ ਜਿੰਨੀ ਦੂਰ ਹੋਵੇ।",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "ਸ਼ੁਭ ਸਵੇਰ",
   "universe.greetingAfternoon": "ਸ਼ੁਭ ਦੁਪਹਿਰ",
   "universe.greetingEvening": "ਸ਼ੁਭ ਸ਼ਾਮ",
-  "universe.modeWorld": "ਦੁਨੀਆ",
   "universe.modeMine": "ਮੇਰੇ ਵਿਚਾਰ",
   "universe.modeInteractions": "ਮੇਰੇ ਪਰਸਪਰ ਪ੍ਰਭਾਵ",
   "universe.subtitleWorld": "ਅੱਜ ਤੁਹਾਡੇ ਮਨ ਵਿੱਚ ਕੀ ਹੈ?",

@@ -1,55 +1,74 @@
-import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Ionicons } from "@expo/vector-icons";
+import { useEffect, useState } from "react";
+import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
 
-import { Card } from '@/components/Card';
-import { ScreenContainer } from '@/components/ScreenContainer';
-import { useSession } from '@/features/auth/SessionProvider';
-import type { NotificationCreatedEvent } from '@/features/realtime/events';
-import { REALTIME_EVENTS } from '@/features/realtime/events';
-import { onRealtimeEvent } from '@/features/realtime/socket';
-import { colors, spacing, typography } from '@/theme';
+import { Card } from "@/components/Card";
+import { ScreenContainer } from "@/components/ScreenContainer";
+import { useSession } from "@/features/auth/SessionProvider";
+import { cachedInbox } from "@/features/connections/preload";
+import type { NotificationCreatedEvent } from "@/features/realtime/events";
+import { REALTIME_EVENTS } from "@/features/realtime/events";
+import { onRealtimeEvent } from "@/features/realtime/socket";
+import { colors, spacing, typography } from "@/theme";
 
-import { listNotifications, markNotificationsRead, Notification } from './api';
+import { listNotifications, markNotificationsRead, Notification } from "./api";
 
 // Only these types show in the tray — chat messages have their own badge on
 // the Connections tab instead (see (tabs)/_layout.tsx) and would otherwise
 // double up as both a tray item and a chat badge.
-const TRAY_TYPES: Notification['type'][] = [
-  'reaction',
-  'reply',
-  'connection_request',
-  'connection_accepted',
-  'destiny_ready',
+const TRAY_TYPES: Notification["type"][] = [
+  "reaction",
+  "reply",
+  "connection_request",
+  "connection_accepted",
+  "destiny_ready",
 ];
 
 function labelFor(item: Notification): string {
-  if (item.type === 'reaction') {
-    const who = item.lastActorName ?? 'Someone';
-    return item.extraCount > 0 ? `${who} and others reacted to your thought` : `${who} reacted to your thought`;
+  if (item.type === "reaction") {
+    const who = item.lastActorName ?? "Someone";
+    return item.extraCount > 0
+      ? `${who} and others reacted to your thought`
+      : `${who} reacted to your thought`;
   }
-  if (item.type === 'reply') {
-    const who = item.lastActorName ?? 'Someone';
-    return item.extraCount > 0 ? `${who} and others replied to your thought` : `${who} replied to your thought`;
+  if (item.type === "reply") {
+    const who = item.lastActorName ?? "Someone";
+    return item.extraCount > 0
+      ? `${who} and others replied to your thought`
+      : `${who} replied to your thought`;
   }
-  if (item.type === 'connection_request') return 'You have a new connection request';
-  if (item.type === 'connection_accepted') return 'Your connection request was accepted';
-  return 'Your daily Destiny thought is ready';
+  if (item.type === "connection_request")
+    return "You have a new connection request";
+  if (item.type === "connection_accepted")
+    return "Your connection request was accepted";
+  return "Your daily Destiny thought is ready";
 }
 
-const icons: Record<Notification['type'], keyof typeof Ionicons.glyphMap> = {
-  reaction: 'heart-outline', reply: 'chatbubble-outline', message: 'mail-outline',
-  connection_request: 'person-add-outline', connection_accepted: 'people-outline', destiny_ready: 'star-outline',
+const icons: Record<Notification["type"], keyof typeof Ionicons.glyphMap> = {
+  reaction: "heart-outline",
+  reply: "chatbubble-outline",
+  message: "mail-outline",
+  connection_request: "person-add-outline",
+  connection_accepted: "people-outline",
+  destiny_ready: "star-outline",
 };
 
 export function NotificationsScreen() {
   const router = useRouter();
   const userId = useSession().session?.user.id;
-  const [items, setItems] = useState<Notification[]>([]);
+  const [items, setItems] = useState<Notification[]>(() =>
+    userId
+      ? (cachedInbox(userId)?.notifications.filter((n) =>
+          TRAY_TYPES.includes(n.type),
+        ) ?? [])
+      : [],
+  );
 
   const refresh = () => {
-    listNotifications().then((all) => setItems(all.filter((n) => TRAY_TYPES.includes(n.type))));
+    listNotifications().then((all) =>
+      setItems(all.filter((n) => TRAY_TYPES.includes(n.type))),
+    );
   };
 
   useEffect(() => {
@@ -62,39 +81,58 @@ export function NotificationsScreen() {
   // timer, each time a relevant event arrives while this screen is open.
   useEffect(() => {
     if (!userId) return;
-    return onRealtimeEvent<NotificationCreatedEvent>(REALTIME_EVENTS.notificationCreated, (event) => {
-      if (TRAY_TYPES.includes(event.type as Notification['type'])) refresh();
-    });
+    return onRealtimeEvent<NotificationCreatedEvent>(
+      REALTIME_EVENTS.notificationCreated,
+      (event) => {
+        if (TRAY_TYPES.includes(event.type as Notification["type"])) refresh();
+      },
+    );
   }, [userId]);
 
   const onPress = async (item: Notification) => {
     if (!item.readAt) {
       await markNotificationsRead(item.groupIds);
-      setItems((prev) => prev.map((n) => (n.id === item.id ? { ...n, readAt: new Date().toISOString() } : n)));
+      setItems((prev) =>
+        prev.map((n) =>
+          n.id === item.id ? { ...n, readAt: new Date().toISOString() } : n,
+        ),
+      );
     }
 
-    if (item.type === 'reaction' || item.type === 'reply') {
+    if (item.type === "reaction" || item.type === "reply") {
       const thoughtId = item.payload.thoughtId;
-      if (typeof thoughtId === 'string') {
-        router.push({ pathname: '/thoughts/[thoughtId]', params: { thoughtId } });
+      if (typeof thoughtId === "string") {
+        router.push({
+          pathname: "/thoughts/[thoughtId]",
+          params: { thoughtId },
+        });
       }
       return;
     }
-    if (item.type === 'connection_request') {
-      router.push({ pathname: '/(tabs)/connections', params: { segment: 'Requests' } });
+    if (item.type === "connection_request") {
+      router.push({
+        pathname: "/(tabs)/connections",
+        params: { segment: "Requests" },
+      });
       return;
     }
-    if (item.type === 'connection_accepted') {
+    if (item.type === "connection_accepted") {
       const conversationId = item.payload.conversationId;
-      if (typeof conversationId === 'string') {
-        router.push({ pathname: '/(tabs)/connections/[conversationId]', params: { conversationId } });
+      if (typeof conversationId === "string") {
+        router.push({
+          pathname: "/(tabs)/connections/[conversationId]",
+          params: { conversationId },
+        });
       } else {
-        router.push({ pathname: '/(tabs)/connections', params: { segment: 'Chats' } });
+        router.push({
+          pathname: "/(tabs)/connections",
+          params: { segment: "Chats" },
+        });
       }
       return;
     }
-    if (item.type === 'destiny_ready') {
-      router.push('/(tabs)/destiny');
+    if (item.type === "destiny_ready") {
+      router.push("/(tabs)/destiny");
     }
   };
 
@@ -114,12 +152,21 @@ export function NotificationsScreen() {
         renderItem={({ item }) => (
           <Pressable onPress={() => onPress(item)}>
             <Card style={[styles.card, !item.readAt && styles.unread]}>
-              <View style={styles.icon}><Ionicons name={icons[item.type]} size={21} color="#30496D" /></View>
+              <View style={styles.icon}>
+                <Ionicons name={icons[item.type]} size={21} color="#30496D" />
+              </View>
               <View style={{ flex: 1, gap: 3 }}>
                 <Text style={styles.label}>{labelFor(item)}</Text>
-                <Text style={styles.time}>{new Date(item.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</Text>
+                <Text style={styles.time}>
+                  {new Date(item.createdAt).toLocaleDateString(undefined, {
+                    month: "short",
+                    day: "numeric",
+                  })}
+                </Text>
               </View>
-              {!item.readAt && <View accessibilityLabel="Unread" style={styles.dot} />}
+              {!item.readAt && (
+                <View accessibilityLabel="Unread" style={styles.dot} />
+              )}
             </Card>
           </Pressable>
         )}
@@ -138,7 +185,7 @@ const styles = StyleSheet.create({
   back: {
     fontFamily: typography.fontFamily,
     fontSize: typography.size.md,
-    color: '#28466B',
+    color: "#28466B",
   },
   title: {
     fontFamily: typography.fontFamily,
@@ -150,15 +197,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     gap: spacing.sm,
   },
-  icon: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#EFEDF5', alignItems: 'center', justifyContent: 'center' },
+  icon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#EFEDF5",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   time: { color: colors.textSecondary, fontSize: 12 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#355981' },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#355981" },
   card: {
-    flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFFCFA',
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: "#FFFCFA",
     marginBottom: spacing.sm,
   },
   unread: {
-    borderColor: '#D6DEE9',
+    borderColor: "#D6DEE9",
   },
   label: {
     fontFamily: typography.fontFamily,
@@ -169,6 +226,6 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily,
     fontSize: typography.size.sm,
     color: colors.textSecondary,
-    fontStyle: 'italic',
+    fontStyle: "italic",
   },
 });

@@ -1,6 +1,8 @@
 {
   "tabs.universe": "Всесвіт",
   "tabs.destiny": "Доля",
+  "tabs.mySpace": "Мій простір",
+  "mySpace.subtitle": "Маленький куточок всесвіту, що належить вам.",
   "tabs.create": "Створити",
   "tabs.connections": "Зв'язки",
   "welcome.tagline": "Наступний розділ\nможе бути лише за одного незнайомця від тебе.",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "Доброго ранку",
   "universe.greetingAfternoon": "Доброго дня",
   "universe.greetingEvening": "Доброго вечора",
-  "universe.modeWorld": "Світ",
   "universe.modeMine": "Мої думки",
   "universe.modeInteractions": "Мої взаємодії",
   "universe.subtitleWorld": "Про що ти думаєш сьогодні?",

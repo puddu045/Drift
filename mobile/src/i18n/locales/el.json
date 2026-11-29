@@ -1,6 +1,8 @@
 {
   "tabs.universe": "Σύμπαν",
   "tabs.destiny": "Πεπρωμένο",
+  "tabs.mySpace": "Ο χώρος μου",
+  "mySpace.subtitle": "Μια μικρή γωνιά του σύμπαντος που σου ανήκει.",
   "tabs.create": "Δημιουργία",
   "tabs.connections": "Συνδέσεις",
   "welcome.tagline": "Το επόμενο κεφάλαιο\nμπορεί να απέχει μόνο έναν άγνωστο.",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "Καλημέρα",
   "universe.greetingAfternoon": "Καλό απόγευμα",
   "universe.greetingEvening": "Καλησπέρα",
-  "universe.modeWorld": "Κόσμος",
   "universe.modeMine": "Οι σκέψεις μου",
   "universe.modeInteractions": "Οι αλληλεπιδράσεις μου",
   "universe.subtitleWorld": "Τι σκέφτεσαι σήμερα;",

@@ -1,6 +1,8 @@
 {
   "tabs.universe": "Alam Semesta",
   "tabs.destiny": "Destini",
+  "tabs.mySpace": "Ruang saya",
+  "mySpace.subtitle": "Sudut kecil alam semesta milik anda.",
   "tabs.create": "Cipta",
   "tabs.connections": "Sambungan",
   "welcome.tagline": "Bab seterusnya\nmungkin hanya sejauh seorang orang asing.",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "Selamat pagi",
   "universe.greetingAfternoon": "Selamat tengah hari",
   "universe.greetingEvening": "Selamat petang",
-  "universe.modeWorld": "Dunia",
   "universe.modeMine": "Fikiran saya",
   "universe.modeInteractions": "Interaksi saya",
   "universe.subtitleWorld": "Apa yang anda fikirkan hari ini?",

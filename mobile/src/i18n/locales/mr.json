@@ -1,6 +1,8 @@
 {
   "tabs.universe": "विश्व",
   "tabs.destiny": "नियती",
+  "tabs.mySpace": "माझी जागा",
+  "mySpace.subtitle": "विश्वाचा एक छोटासा कोपरा, खास तुमचा.",
   "tabs.create": "तयार करा",
   "tabs.connections": "कनेक्शन्स",
   "welcome.tagline": "पुढील अध्याय\nकदाचित फक्त एका अनोळखी व्यक्तीइतका दूर असेल.",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "शुभ सकाळ",
   "universe.greetingAfternoon": "शुभ दुपार",
   "universe.greetingEvening": "शुभ संध्याकाळ",
-  "universe.modeWorld": "जग",
   "universe.modeMine": "माझे विचार",
   "universe.modeInteractions": "माझे संवाद",
   "universe.subtitleWorld": "आज तुमच्या मनात काय आहे?",

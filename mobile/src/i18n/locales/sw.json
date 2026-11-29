@@ -1,6 +1,8 @@
 {
   "tabs.universe": "Ulimwengu",
   "tabs.destiny": "Hatima",
+  "tabs.mySpace": "Nafasi yangu",
+  "mySpace.subtitle": "Pembe ndogo ya ulimwengu iliyo yako.",
   "tabs.create": "Unda",
   "tabs.connections": "Miunganisho",
   "welcome.tagline": "Sura inayofuata\ninaweza kuwa mbali tu na mgeni mmoja.",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "Habari za asubuhi",
   "universe.greetingAfternoon": "Habari za mchana",
   "universe.greetingEvening": "Habari za jioni",
-  "universe.modeWorld": "Dunia",
   "universe.modeMine": "Mawazo Yangu",
   "universe.modeInteractions": "Mwingiliano Wangu",
   "universe.subtitleWorld": "Una nini akilini leo?",

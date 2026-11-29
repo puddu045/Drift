@@ -2,6 +2,20 @@ import { ComponentRef, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useReducedMotion } from '@/features/universe/useReducedMotion';
+import { Ionicons } from '@expo/vector-icons';
+import { TRANSLATIONS } from '@/i18n';
+
+// Coordinates in the original artwork, including the three miniature feeds
+// on the language slide. Each preview uses the language of its example feed.
+const previewBars: Record<number, [number, number, number, 'en' | 'ja' | 'ml'][]> = {
+  0: [[147, 1297, 648, 'en']],
+  2: [[147, 1303, 648, 'en']],
+  6: [[155, 852, 330, 'en'], [525, 989, 278, 'ja'], [164, 1278, 343, 'ml']],
+};
+const previewTabs = [
+  ['tabs.universe', 'planet'], ['tabs.destiny', 'star-outline'],
+  ['tabs.mySpace', 'person-circle-outline'], ['tabs.connections', 'people-outline'],
+] as const;
 
 const slides = [
   [require('../../../assets/onboarding/1.png'), 'Thoughts from Around the World. Discover thoughts from people worldwide. You never know who you might connect with.'],
@@ -40,6 +54,21 @@ export function OnboardingCarousel({ onFinish }: { onFinish: () => void }) {
                 {Math.abs(i - page) <= 1 && <Image source={source} fadeDuration={0}
                   style={{ width: artWidth, height: artHeight }} accessible
                   accessibilityLabel={`Page ${i + 1} of 7. ${description}`} />}
+                {previewBars[i]?.map(([x, y, w, lang]) => {
+                  const scale = artWidth / 941;
+                  const barWidth = w * scale;
+                  return <View key={lang} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+                    style={{ position: 'absolute', left: x * scale, top: y * scale, width: barWidth, height: barWidth * 0.105,
+                      flexDirection: 'row', alignItems: 'center', backgroundColor: '#FCFAF9', borderRadius: barWidth }}>
+                    {previewTabs.map(([key, icon], index) => <View key={key} style={{ flex: 1, alignItems: 'center' }}>
+                      <Ionicons name={icon} size={barWidth * 0.046} color="#15213B"
+                        style={index === 0 && { backgroundColor: '#CCE8F6', borderRadius: barWidth }} />
+                      <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={{ color: '#15213B', fontSize: barWidth * 0.028 }}>
+                        {TRANSLATIONS[lang][key]}
+                      </Text>
+                    </View>)}
+                  </View>;
+                })}
                 <View pointerEvents="none" style={[styles.dots, { top: artHeight * 0.877 - dot / 2, left: artWidth * 0.31, gap: dot * 0.65 }]}>
                   {slides.map((_, n) => <View key={n} style={{ width: dot, height: dot, borderRadius: dot / 2,
                     backgroundColor: n === i ? '#334975' : '#DCD7E2' }} />)}

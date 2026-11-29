@@ -56,10 +56,11 @@ async function fetchInbox(userId: string) {
     const id = item.payload.conversationId;
     if (item.type === 'message' && !item.readAt && typeof id === 'string') badges[id] = (badges[id] ?? 0) + 1;
   }
-  return { ...people, requests, summaries, badges };
+  return { ...people, requests, summaries, badges, notifications: notifications ?? previous?.notifications ?? [] };
 }
 
 type Inbox = {
+  notifications: Awaited<ReturnType<typeof listNotifications>>;
   requests: Awaited<ReturnType<typeof listIncomingRequests>>;
   connections: Awaited<ReturnType<typeof listConnections>>;
   profiles: Record<string, PublicProfile>;

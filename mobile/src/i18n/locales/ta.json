@@ -1,6 +1,8 @@
 {
   "tabs.universe": "பிரபஞ்சம்",
   "tabs.destiny": "விதி",
+  "tabs.mySpace": "என் இடம்",
+  "mySpace.subtitle": "பிரபஞ்சத்தில் உங்களுக்கே உரிய ஒரு சிறிய மூலை.",
   "tabs.create": "உருவாக்கு",
   "tabs.connections": "தொடர்புகள்",
   "welcome.tagline": "அடுத்த அத்தியாயம்\nஒரு அறிமுகமில்லாதவர் தூரத்தில் இருக்கலாம்.",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "காலை வணக்கம்",
   "universe.greetingAfternoon": "மதிய வணக்கம்",
   "universe.greetingEvening": "மாலை வணக்கம்",
-  "universe.modeWorld": "உலகம்",
   "universe.modeMine": "என் எண்ணங்கள்",
   "universe.modeInteractions": "என் தொடர்புகள்",
   "universe.subtitleWorld": "இன்று உங்கள் மனதில் என்ன இருக்கிறது?",

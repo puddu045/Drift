@@ -12,16 +12,15 @@ import { getOwnProfile } from '@/features/profile/api';
 import { useFonts, PlayfairDisplay_500Medium } from '@expo-google-fonts/playfair-display';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { useTranslation } from '@/i18n';
-import { listNotifications } from '@/features/notifications/api';
-import { listInteractions, listMyThoughts, listThoughts, Thought } from '@/features/thoughts/api';
+import type { Thought } from '@/features/thoughts/api';
 import { ApiError } from '@/lib/api';
 import { getCached, setCached } from '@/lib/prefetchCache';
-import { PREFETCH_KEYS } from '@/lib/usePrefetchTabs';
+import { MODE_CACHE_KEYS, Mode, ModeData, loadFeed } from './feed';
+import { useSession } from '@/features/auth/SessionProvider';
 import { colors, floatingTabBarSpace, radius, spacing, typography } from '@/theme';
 
 import { ThoughtDetailOverlay } from './ThoughtDetailOverlay';
 
-type Mode = 'world' | 'mine' | 'interactions';
 
 function engagementLabel(thought: Thought, notified: boolean) {
   const label = thought._count ? `♡  ${thought._count.reactions}` : thought.mood;
@@ -41,57 +40,31 @@ const landscapes: Record<MoodId, number> = {
   deep: require('../../../assets/drift-sky-day.webp'), random: require('../../../assets/drift-sky-pastel.webp'),
 };
 
-type ModeData = { thoughts: Thought[]; notifiedIds: Set<string> };
-
-// "World" is warmed at launch by usePrefetchTabs; "mine"/"interactions"
-// aren't (no point prefetching a mode you may never open), but once you've
-// visited either in this session, switching back to it is instant too.
-const MODE_CACHE_KEYS: Record<Mode, string> = {
-  world: PREFETCH_KEYS.universeWorld,
-  mine: 'universe:mine',
-  interactions: 'universe:interactions',
-};
-
-export function UniverseScreen() {
+export function UniverseScreen({ personal = false }: { personal?: boolean }) {
   const router = useRouter();
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ mode?: string }>();
-  const [mode, setMode] = useState<Mode>('world');
+  const userId = useSession().session?.user.id;
+  const mode: Mode = personal ? (params.mode === 'interactions' ? 'interactions' : 'mine') : 'world';
   const [name, setName] = useState('');
   const [fontsLoaded] = useFonts({ PlayfairDisplay_500Medium });
   const hour = new Date().getHours();
   const greeting = hour < 12 ? t('universe.greetingMorning') : hour < 18 ? t('universe.greetingAfternoon') : t('universe.greetingEvening');
   const MODES: { id: Mode; label: string }[] = [
-    { id: 'world', label: t('universe.modeWorld') },
     { id: 'mine', label: t('universe.modeMine') },
     { id: 'interactions', label: t('universe.modeInteractions') },
   ];
-  const SUBTITLES: Record<Mode, string> = {
-    world: t('universe.subtitleWorld'),
-    mine: t('universe.subtitleMine'),
-    interactions: t('universe.subtitleInteractions'),
-  };
   useFocusEffect(useCallback(() => {
+    if (personal) return;
     let active = true;
     getOwnProfile().then(profile => {
       if (active) setName(profile.displayName.trim().split(/\s+/)[0]);
     }).catch(() => {});
     return () => { active = false; };
-  }, []));
+  }, [personal]));
 
-  // One-shot signal from ComposeScreen ("?mode=mine" after posting) — apply
-  // it, then clear it so it doesn't keep overriding a mode the user later
-  // picks by hand.
-  useFocusEffect(
-    useCallback(() => {
-      if (params.mode === 'world' || params.mode === 'mine' || params.mode === 'interactions') {
-        setMode(params.mode);
-        router.setParams({ mode: undefined });
-      }
-    }, [params.mode, router]),
-  );
   const [selected, setSelected] = useState<Thought | null>(null);
-  const initialData = getCached<ModeData>(MODE_CACHE_KEYS.world);
+  const initialData = getCached<ModeData>(MODE_CACHE_KEYS[mode] + ':' + userId);
   const [thoughts, setThoughts] = useState<Thought[]>(() => initialData?.thoughts ?? []);
   const [notifiedIds, setNotifiedIds] = useState<Set<string>>(() => initialData?.notifiedIds ?? new Set());
   const [loading, setLoading] = useState(() => initialData === undefined);
@@ -114,7 +87,7 @@ export function UniverseScreen() {
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
-      const cacheKey = MODE_CACHE_KEYS[mode];
+      const cacheKey = MODE_CACHE_KEYS[mode] + ':' + userId;
       const cached = getCached<ModeData>(cacheKey);
       if (cached) {
         // Show the last known data for this mode immediately instead of a
@@ -129,30 +102,8 @@ export function UniverseScreen() {
       }
       setError(null);
 
-      const load = async () => {
-        if (mode === 'world') {
-          const result = await listThoughts();
-          return { thoughts: result.thoughts, notifiedIds: new Set<string>() };
-        }
-        if (mode === 'interactions') {
-          const result = await listInteractions();
-          return { thoughts: result, notifiedIds: new Set<string>() };
-        }
-        const [mine, notifications] = await Promise.all([listMyThoughts(), listNotifications()]);
-        const ids = new Set<string>();
-        for (const n of notifications) {
-          if (
-            (n.type === 'reaction' || n.type === 'reply') &&
-            !n.readAt &&
-            typeof n.payload.thoughtId === 'string'
-          ) {
-            ids.add(n.payload.thoughtId);
-          }
-        }
-        return { thoughts: mine, notifiedIds: ids };
-      };
-
-      load()
+      if (!userId) return;
+      loadFeed(mode, userId)
         .then((result) => {
           if (cancelled) return;
           setThoughts(result.thoughts);
@@ -169,29 +120,31 @@ export function UniverseScreen() {
       return () => {
         cancelled = true;
       };
-    }, [mode]),
+    }, [mode, userId, t]),
   );
 
   return (
-    <ScreenContainer edges={['top']} floatingTabBar background="none">
+    <ScreenContainer floatingTabBar background="none">
       <View style={styles.header}>
         <UnwrittenWordmark size={34} />
-        <Text style={styles.title}>{greeting}{name ? ', ' + name : ''}</Text>
-        <Text style={styles.subtitle}>{SUBTITLES[mode]}</Text>
+        <Text style={styles.title}>{personal ? t('tabs.mySpace') : greeting + (name ? ', ' + name : '')}</Text>
+        <Text style={styles.subtitle}>{personal ? t('mySpace.subtitle') : t('universe.subtitleWorld')}</Text>
       </View>
 
-      <View style={styles.modeRow}>
+      {personal && <View style={styles.modeRow}>
         {MODES.map((m) => (
           <Pressable
             key={m.id}
             style={[styles.modePill, mode === m.id && styles.modePillActive]}
-            onPress={() => setMode(m.id)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: mode === m.id }}
+            onPress={() => router.setParams({ mode: m.id })}
           >
             {mode === m.id && <PillGradient />}
             <Text style={[styles.modeLabel, mode === m.id && styles.modeLabelActive]}>{m.label}</Text>
           </Pressable>
         ))}
-      </View>
+      </View>}
 
       <View style={styles.field}>
         {loading && thoughts.length === 0 && (

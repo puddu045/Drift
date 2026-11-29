@@ -1,6 +1,8 @@
 {
   "tabs.universe": "Вселенная",
   "tabs.destiny": "Судьба",
+  "tabs.mySpace": "Мой уголок",
+  "mySpace.subtitle": "Маленький уголок вселенной, который принадлежит вам.",
   "tabs.create": "Создать",
   "tabs.connections": "Связи",
   "welcome.tagline": "Следующая глава\nможет быть всего в одном незнакомце от тебя.",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "Доброе утро",
   "universe.greetingAfternoon": "Добрый день",
   "universe.greetingEvening": "Добрый вечер",
-  "universe.modeWorld": "Мир",
   "universe.modeMine": "Мои мысли",
   "universe.modeInteractions": "Мои взаимодействия",
   "universe.subtitleWorld": "О чём ты думаешь сегодня?",

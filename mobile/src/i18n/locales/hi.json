@@ -1,6 +1,8 @@
 {
   "tabs.universe": "ब्रह्मांड",
   "tabs.destiny": "नियति",
+  "tabs.mySpace": "मेरी जगह",
+  "mySpace.subtitle": "ब्रह्मांड का एक छोटा सा कोना, जो सिर्फ़ आपका है।",
   "tabs.create": "बनाएं",
   "tabs.connections": "कनेक्शन",
   "welcome.tagline": "अगला अध्याय\nशायद बस एक अजनबी जितनी दूर हो।",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "सुप्रभात",
   "universe.greetingAfternoon": "नमस्कार",
   "universe.greetingEvening": "शुभ संध्या",
-  "universe.modeWorld": "दुनिया",
   "universe.modeMine": "मेरे विचार",
   "universe.modeInteractions": "मेरी बातचीत",
   "universe.subtitleWorld": "आज आपके मन में क्या है?",

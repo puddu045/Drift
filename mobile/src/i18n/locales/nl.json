@@ -1,6 +1,8 @@
 {
   "tabs.universe": "Universum",
   "tabs.destiny": "Lot",
+  "tabs.mySpace": "Mijn ruimte",
+  "mySpace.subtitle": "Een klein hoekje van het universum, helemaal van jou.",
   "tabs.create": "Maken",
   "tabs.connections": "Connecties",
   "welcome.tagline": "Het volgende hoofdstuk\nkan zomaar een vreemde verderop zijn.",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "Goedemorgen",
   "universe.greetingAfternoon": "Goedemiddag",
   "universe.greetingEvening": "Goedenavond",
-  "universe.modeWorld": "Wereld",
   "universe.modeMine": "Mijn gedachten",
   "universe.modeInteractions": "Mijn interacties",
   "universe.subtitleWorld": "Wat houdt je vandaag bezig?",

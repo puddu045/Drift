@@ -6,7 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
 import { listNotifications } from '@/features/notifications/api';
-import { getOwnProfile } from '@/features/profile/api';
+import { getOwnProfile, Profile } from '@/features/profile/api';
+import { useSession } from '@/features/auth/SessionProvider';
+import { getCached } from '@/lib/prefetchCache';
 import { colors, spacing } from '@/theme';
 
 
@@ -17,7 +19,10 @@ export function TopRightBar() {
   const darkBackdrop = usePathname() === '/destiny';
   const insets = useSafeAreaInsets();
   const [unread, setUnread] = useState(0);
-  const [profile, setProfile] = useState<{ displayName: string; photoUrl: string | null } | null>(null);
+  const userId = useSession().session?.user.id;
+  const [profile, setProfile] = useState<Pick<Profile, 'displayName' | 'photoUrl'> | null>(
+    () => getCached<Profile>('profile:' + userId) ?? null,
+  );
 
   // Refetches whenever the tabs regain focus — e.g. coming back from
   // Notifications or Profile, both pushed on top of this navigator.

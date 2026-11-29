@@ -1,6 +1,8 @@
 {
   "tabs.universe": "우주",
   "tabs.destiny": "운명",
+  "tabs.mySpace": "내 공간",
+  "mySpace.subtitle": "우주 한켠에 있는 나만의 작은 공간.",
   "tabs.create": "만들기",
   "tabs.connections": "연결",
   "welcome.tagline": "다음 장은\n낯선 사람 한 명만큼 가까이 있을지도 몰라요.",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "좋은 아침이에요",
   "universe.greetingAfternoon": "안녕하세요",
   "universe.greetingEvening": "좋은 저녁이에요",
-  "universe.modeWorld": "세계",
   "universe.modeMine": "내 생각",
   "universe.modeInteractions": "내 상호작용",
   "universe.subtitleWorld": "오늘 무슨 생각을 하고 있나요?",

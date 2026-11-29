@@ -1,6 +1,8 @@
 {
   "tabs.universe": "Sansinukob",
   "tabs.destiny": "Kapalaran",
+  "tabs.mySpace": "Aking sulok",
+  "mySpace.subtitle": "Isang munting sulok ng uniberso na sa iyo.",
   "tabs.create": "Likhain",
   "tabs.connections": "Mga Koneksyon",
   "welcome.tagline": "Ang susunod na kabanata\nmaaaring isang estranghero lang ang layo.",
@@ -18,7 +20,6 @@
   "universe.greetingMorning": "Magandang umaga",
   "universe.greetingAfternoon": "Magandang hapon",
   "universe.greetingEvening": "Magandang gabi",
-  "universe.modeWorld": "Mundo",
   "universe.modeMine": "Aking Mga Saloobin",
   "universe.modeInteractions": "Aking Mga Interaksyon",
   "universe.subtitleWorld": "Ano ang nasa isip mo ngayon?",

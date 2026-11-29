@@ -33,7 +33,7 @@ export function ComposeScreen() {
 
   const canSubmit = text.trim().length > 0 && mood !== null && !submitting;
 
-  const onClose = () => router.navigate('/(tabs)');
+  const onClose = () => router.navigate('/(tabs)/my-space');
 
   const onSubmit = async () => {
     if (!mood || !text.trim()) return;
@@ -44,7 +44,7 @@ export function ComposeScreen() {
       setText('');
       setMood(null);
       // Land on My Thoughts, not whatever mode Universe was last showing.
-      router.navigate({ pathname: '/(tabs)', params: { mode: 'mine' } });
+      router.navigate({ pathname: '/(tabs)/my-space', params: { mode: 'mine' } });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('compose.couldNotRelease'));
     } finally {
