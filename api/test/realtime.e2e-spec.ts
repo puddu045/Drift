@@ -185,6 +185,38 @@ describe('Realtime gateway (e2e)', () => {
     await expect(exception).resolves.toBeDefined();
   });
 
+  it("doesn't carry room membership over a reconnect — a fresh connection must re-join before it's broadcast to again", async () => {
+    // Documents the exact contract the mobile client's reconnect handling
+    // relies on (see mobile/src/features/realtime/socket.ts): a dropped
+    // socket gets a brand new socket.id on reconnect and starts in no
+    // rooms, so the client must re-send conversation.join itself — the
+    // server never remembers it across the gap.
+    const { sender, recipient, conversationId } = await createConnectedPair(app);
+    const firstConnection = await connectClient(url, recipient);
+    await firstConnection.emitWithAck('conversation.join', { conversationId });
+    firstConnection.disconnect();
+
+    const reconnected = await connectClient(url, recipient);
+    clients.push(reconnected);
+
+    const missedBeforeRejoin = waitForEvent(reconnected, 'message.created', 300);
+    await request(app.getHttpServer())
+      .post(`/conversations/${conversationId}/messages`)
+      .set('Authorization', `Bearer ${sender}`)
+      .send({ text: 'sent right after reconnecting, before rejoining' })
+      .expect(201);
+    await expect(missedBeforeRejoin).rejects.toThrow();
+
+    await reconnected.emitWithAck('conversation.join', { conversationId });
+    const receivedAfterRejoin = waitForEvent(reconnected, 'message.created');
+    await request(app.getHttpServer())
+      .post(`/conversations/${conversationId}/messages`)
+      .set('Authorization', `Bearer ${sender}`)
+      .send({ text: 'sent after rejoining' })
+      .expect(201);
+    await expect(receivedAfterRejoin).resolves.toMatchObject({ text: 'sent after rejoining' });
+  });
+
   it('broadcasts message.created to every socket in the conversation, sender included (for the sender\'s other devices — the client dedupes by id against its own optimistic render/REST response)', async () => {
     const { sender, recipient, conversationId } = await createConnectedPair(app);
     const senderClient = await connectClient(url, sender);

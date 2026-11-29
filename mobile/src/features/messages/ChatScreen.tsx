@@ -11,7 +11,7 @@ import { useSession } from '@/features/auth/SessionProvider';
 import { blockUser, unblockUser } from '@/features/blocks/api';
 import { cachedInbox, preloadInbox } from '@/features/connections/preload';
 import { getPublicProfile, PublicProfile } from '@/features/profile/api';
-import { emitTyping, joinConversation, leaveConversation, onRealtimeEvent } from '@/features/realtime/socket';
+import { emitTyping, joinConversation, leaveConversation, onReconnect, onRealtimeEvent } from '@/features/realtime/socket';
 import type { MessageCreatedEvent, MessageDeliveredEvent, MessageReadEvent, TypingEvent } from '@/features/realtime/events';
 import { REALTIME_EVENTS } from '@/features/realtime/events';
 import { reportTarget } from '@/features/thoughts/api';
@@ -198,13 +198,18 @@ export function ChatScreen({ conversationId }: { conversationId: string }) {
         if (event.conversationId !== conversationId || event.userId === userId) return;
         setPeerTyping(false);
       }),
+      // The room rejoin after a reconnect happens automatically inside
+      // joinConversation's own bookkeeping (see socket.ts) — this covers
+      // the other half: anything the DB received while this socket was
+      // down, which only a REST refetch can recover.
+      onReconnect(refresh),
     ];
 
     return () => {
       leaveConversation(conversationId);
       unsubscribers.forEach((unsubscribe) => unsubscribe());
     };
-  }, [conversationId, userId]);
+  }, [conversationId, userId, refresh]);
 
   // Safety-net expiry — covers a dropped typing.stopped (e.g. the peer's
   // app backgrounds mid-type) so the indicator never gets stuck on.

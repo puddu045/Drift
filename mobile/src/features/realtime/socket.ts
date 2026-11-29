@@ -20,6 +20,20 @@ let socket: Socket | null = null;
 type Subscription = { event: string; handler: (...args: any[]) => void };
 const subscriptions = new Set<Subscription>();
 
+// Conversation rooms a screen currently wants to be in. The server doesn't
+// remember room membership across a reconnect — a dropped/reconnected
+// socket gets a new socket.id and starts in no rooms — so without this,
+// a chat screen that stays open across a network blip would silently stop
+// receiving message.created/delivered/read/typing for that conversation
+// until it was reopened. Replayed on every 'connect' (initial and
+// reconnects alike); re-sending a join the server already granted is a
+// harmless no-op.
+const desiredRooms = new Set<string>();
+
+type ReconnectHandler = () => void;
+const reconnectHandlers = new Set<ReconnectHandler>();
+let hasConnectedOnce = false;
+
 export function connectSocket(): Socket {
   if (socket) return socket;
   socket = io(API_URL, {
@@ -37,12 +51,23 @@ export function connectSocket(): Socket {
     },
   });
   for (const sub of subscriptions) socket.on(sub.event, sub.handler);
+  socket.on('connect', () => {
+    for (const conversationId of desiredRooms) socket?.emit('conversation.join', { conversationId });
+    // The very first connect of a session already gets fresh data from
+    // each screen's own mount-time fetch — only a *re*connect (meaning the
+    // app was live and then lost the socket) needs a missed-event recovery
+    // pass, since that's the only window anything could have been missed.
+    if (hasConnectedOnce) reconnectHandlers.forEach((handler) => handler());
+    hasConnectedOnce = true;
+  });
   return socket;
 }
 
 export function disconnectSocket(): void {
   socket?.disconnect();
   socket = null;
+  desiredRooms.clear();
+  hasConnectedOnce = false;
 }
 
 export function getSocket(): Socket | null {
@@ -62,11 +87,22 @@ export function onRealtimeEvent<T>(event: string, handler: (payload: T) => void)
   };
 }
 
+/** Fires on every reconnect (not the initial connect) — the signal to redo
+ * a REST catch-up fetch for whatever missed events the DB might hold,
+ * since the database (not the socket) is the source of truth. Room
+ * rejoining for `joinConversation` callers happens automatically and
+ * doesn't need this. */
+export function onReconnect(handler: ReconnectHandler): () => void {
+  reconnectHandlers.add(handler);
+  return () => reconnectHandlers.delete(handler);
+}
+
 /** Resolves with the join ack ({conversationId, online}), or undefined if
  * there's no socket, the ack times out, or the join is refused (not an
  * active participant) — callers fall back to the REST history fetch
  * either way, so a join failing here is never fatal to opening the chat. */
 export async function joinConversation(conversationId: string) {
+  desiredRooms.add(conversationId);
   if (!socket) return undefined;
   try {
     return await socket.timeout(5000).emitWithAck('conversation.join', { conversationId });
@@ -76,6 +112,7 @@ export async function joinConversation(conversationId: string) {
 }
 
 export function leaveConversation(conversationId: string): void {
+  desiredRooms.delete(conversationId);
   socket?.emit('conversation.leave', { conversationId });
 }
 

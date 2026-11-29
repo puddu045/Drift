@@ -11,7 +11,7 @@ import type {
   NotificationCreatedEvent,
 } from '@/features/realtime/events';
 import { REALTIME_EVENTS } from '@/features/realtime/events';
-import { onRealtimeEvent } from '@/features/realtime/socket';
+import { onReconnect, onRealtimeEvent } from '@/features/realtime/socket';
 import { getCached, setCached } from '@/lib/prefetchCache';
 import { listConnections, listIncomingRequests } from './api';
 
@@ -175,6 +175,18 @@ export function useInboxRealtimeSync(userId: string | undefined): void {
       }),
     ];
 
-    return () => unsubscribers.forEach(unsubscribe => unsubscribe());
+    // The database is the source of truth, not the socket connection — a
+    // reconnect means some window of events could have been missed (the
+    // app backgrounded, the network dropped), so a full, authoritative
+    // resync is simpler and safer here than trying to replay individual
+    // events for a gap of unknown size.
+    const unsubscribeReconnect = onReconnect(() => {
+      preloadInbox(userId, true).catch(() => {});
+    });
+
+    return () => {
+      unsubscribeReconnect();
+      unsubscribers.forEach(unsubscribe => unsubscribe());
+    };
   }, [userId]);
 }
