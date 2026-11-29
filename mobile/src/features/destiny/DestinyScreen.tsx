@@ -13,6 +13,7 @@ import { updatePreferences } from '@/features/profile/api';
 import { onReconnect, onRealtimeEvent } from '@/features/realtime/socket';
 import { REPORT_REASONS } from '@/features/thoughts/reportReasons';
 import { useReducedMotion } from '@/features/universe/useReducedMotion';
+import { useTranslation } from '@/i18n';
 import { spacing } from '@/theme';
 import { DailyDestiny, decideEncounter, DestinyField, Encounter, getDestinyHistory, getEncounter, reportEncounter, submitDestiny, translateDestiny } from './api';
 import { cachedDestiny, cacheDestiny, preloadDestiny } from './preload';
@@ -36,16 +37,34 @@ function Stars() {
   </View>;
 }
 
-const statusCopy: Record<Encounter['status'], string> = {
-  waiting: 'Your answer is out there. Destiny is finding someone to share it with.',
-  matched: 'Two paths have crossed.',
-  connected: 'You both chose to connect.',
-  completed: 'Every encounter leaves something behind. A new question awaits tomorrow.',
-  expired: 'The matching window has ended. You can take part in a new daily question.',
+const STATUS_COPY_KEYS = {
+  waiting: 'destiny.statusCopy.waiting',
+  matched: 'destiny.statusCopy.matched',
+  connected: 'destiny.statusCopy.connected',
+  completed: 'destiny.statusCopy.completed',
+  expired: 'destiny.statusCopy.expired',
+} as const satisfies Record<Encounter['status'], string>;
+
+const STATUS_LABEL_KEYS = {
+  waiting: 'destiny.statusLabel.waiting',
+  matched: 'destiny.statusLabel.matched',
+  connected: 'destiny.statusLabel.connected',
+  completed: 'destiny.statusLabel.completed',
+  expired: 'destiny.statusLabel.expired',
+} as const satisfies Record<Encounter['status'], string>;
+
+// REPORT_REASONS values are sent to the backend as-is (English) — only the
+// displayed label is translated.
+const REPORT_REASON_KEYS: Record<string, 'reportReason.spam' | 'reportReason.harassment' | 'reportReason.harmfulContent' | 'reportReason.other'> = {
+  Spam: 'reportReason.spam',
+  Harassment: 'reportReason.harassment',
+  'Harmful content': 'reportReason.harmfulContent',
+  Other: 'reportReason.other',
 };
 
 export function DestinyScreen() {
   const userId = useSession().session?.user.id;
+  const { t } = useTranslation();
   const router = useRouter();
   const params = useLocalSearchParams<{ encounterId?: string }>();
   const [fonts] = useFonts({ PlayfairDisplay_400Regular_Italic });
@@ -83,9 +102,9 @@ export function DestinyScreen() {
     void preloadDestiny(userId, force).then(value => {
       if (version.current === request) { setToday(value); setError(''); }
     }).catch(err => {
-      if (version.current === request) setError(err instanceof Error ? err.message : 'Could not load Destiny.');
+      if (version.current === request) setError(err instanceof Error ? err.message : t('destiny.errorLoad'));
     });
-  }, [userId]);
+  }, [userId, t]);
 
   useEffect(() => onReconnect(() => refresh(true)), [refresh]);
 
@@ -125,17 +144,17 @@ export function DestinyScreen() {
     void getEncounter(id).then(value => {
       if (active) { setSelected(value); router.setParams({ encounterId: undefined }); }
     }).catch(() => {
-      if (active) { setError('This encounter is unavailable.'); router.setParams({ encounterId: undefined }); }
+      if (active) { setError(t('destiny.errorEncounterUnavailable')); router.setParams({ encounterId: undefined }); }
     });
     return () => { active = false; };
-  }, [params.encounterId, router]));
+  }, [params.encounterId, router, t]));
 
   async function act(action: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
     setError('');
     try { await action(); }
-    catch (err) { setError(err instanceof Error ? err.message : 'Try again in a moment.'); }
+    catch (err) { setError(err instanceof Error ? err.message : t('destiny.errorGeneric')); }
     finally { setBusy(false); }
   }
 
@@ -173,78 +192,78 @@ export function DestinyScreen() {
     <ScreenContainer floatingTabBar background="twilight">
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <View style={styles.toolbar}>
-          {selected || browsing ? <Pressable accessibilityRole="button" accessibilityLabel="Back" style={styles.icon}
+          {selected || browsing ? <Pressable accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.icon}
             onPress={() => selected ? setSelected(null) : setHistory(null)}>
             <Ionicons name="chevron-back" color="white" size={23} />
-          </Pressable> : <Pressable accessibilityRole="button" accessibilityLabel="Encounter history" style={styles.icon}
+          </Pressable> : <Pressable accessibilityRole="button" accessibilityLabel={t('destiny.historyTitle')} style={styles.icon}
             onPress={() => void loadHistory()}>
             <Ionicons name="time-outline" color="white" size={23} />
           </Pressable>}
         </View>
         {!browsing && <Stars />}
-        <Text style={[styles.title, quote]}>{browsing ? 'Encounter history' : 'Two Strangers, One Question'}</Text>
-        {!browsing && !selected && <Text style={styles.heading}>Somewhere in this world, someone is waiting to cross your path.</Text>}
-        {!browsing && !selected && <Text style={styles.muted}>One encounter. Every day. Endless possibilities.</Text>}
+        <Text style={[styles.title, quote]}>{browsing ? t('destiny.historyTitle') : t('destiny.heroTitle')}</Text>
+        {!browsing && !selected && <Text style={styles.heading}>{t('destiny.tagline')}</Text>}
+        {!browsing && !selected && <Text style={styles.muted}>{t('destiny.taglineSub')}</Text>}
         {!!error && <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
         {browsing && <>
           {today && <View style={styles.profile}>
-            <Text style={[styles.text, { flex: 1 }]}>Daily question reminders</Text>
-            <Switch accessibilityLabel="Daily question reminders" value={today.notifyDestiny} disabled={busy}
+            <Text style={[styles.text, { flex: 1 }]}>{t('destiny.reminders')}</Text>
+            <Switch accessibilityLabel={t('destiny.reminders')} value={today.notifyDestiny} disabled={busy}
               onValueChange={notifyDestiny => void act(async () => {
                 await updatePreferences({ notifyDestiny });
                 applyToday({ ...today, notifyDestiny });
               })} />
           </View>}
-          {!history.length && <Text style={styles.muted}>Your encounters will appear here.</Text>}
+          {!history.length && <Text style={styles.muted}>{t('destiny.historyEmpty')}</Text>}
           {history.map(item => <Pressable key={item.day} accessibilityRole="button" style={styles.glass} onPress={() => {
             if (item.encounterId) void act(async () => setSelected(await getEncounter(item.encounterId!)));
             else setSelected(item);
           }}>
-            <Text style={styles.muted}>{new Date(item.day).toLocaleDateString(undefined, { timeZone: 'UTC' })} · {item.status}</Text>
+            <Text style={styles.muted}>{new Date(item.day).toLocaleDateString(undefined, { timeZone: 'UTC' })} · {t(STATUS_LABEL_KEYS[item.status])}</Text>
             <Text style={styles.text}>{item.question}</Text>
           </Pressable>)}
-          {!!nextBefore && <Button label="Load more" variant="secondary" disabled={busy} onPress={() => void loadHistory(nextBefore)} />}
+          {!!nextBefore && <Button label={t('destiny.loadMore')} variant="secondary" disabled={busy} onPress={() => void loadHistory(nextBefore)} />}
         </>}
         {!browsing && !entry && !today && !error && <ActivityIndicator color="white" />}
-        {!browsing && !entry && !today && !!error && <Button label="Try again" variant="secondary" onPress={() => refresh(true)} />}
+        {!browsing && !entry && !today && !!error && <Button label={t('destiny.tryAgain')} variant="secondary" onPress={() => refresh(true)} />}
         {!browsing && !entry && today && <>
           <View style={styles.glass}>
-            <Text style={styles.muted}>Today&apos;s Question</Text>
+            <Text style={styles.muted}>{t('destiny.todaysQuestion')}</Text>
             <Text style={[styles.question, quote]}>{translations.question ?? today.question}</Text>
-            <Text style={styles.link} accessibilityRole="button" onPress={() => translate('question')}>{translations.question ? 'Show original' : 'Translate'}</Text>
+            <Text style={styles.link} accessibilityRole="button" onPress={() => translate('question')}>{translations.question ? t('common.showOriginal') : t('common.translate')}</Text>
             {today.acceptingAnswers && <>
               <TextInput value={input} onChangeText={setInput} multiline maxLength={250} style={styles.input}
-                accessibilityLabel="Your answer" placeholder="Write your answer…" placeholderTextColor="#E4DDED" />
+                accessibilityLabel={t('destiny.yourAnswer')} placeholder={t('destiny.answerPlaceholder')} placeholderTextColor="#E4DDED" />
               <Text style={styles.counter}>{input.length} / 250</Text>
             </>}
           </View>
           {today.acceptingAnswers ? <>
-            <Button label="Let destiny decide ✧" variant="secondary" disabled={busy || !input.trim()}
+            <Button label={t('destiny.submit')} variant="secondary" disabled={busy || !input.trim()}
               onPress={() => void act(async () => { applyToday(await submitDestiny(today.day, input.trim())); setInput(''); })} />
-            <Text style={styles.muted}>Your answers are revealed when you are matched.</Text>
-          </> : <Text style={styles.muted}>Destiny participation is paused today.</Text>}
+            <Text style={styles.muted}>{t('destiny.answersRevealed')}</Text>
+          </> : <Text style={styles.muted}>{t('destiny.paused')}</Text>}
         </>}
         {!browsing && entry && <>
-          <Text accessibilityLiveRegion="polite" style={styles.heading}>{statusCopy[entry.status]}</Text>
+          <Text accessibilityLiveRegion="polite" style={styles.heading}>{t(STATUS_COPY_KEYS[entry.status])}</Text>
           <View style={styles.glass}>
             <Text style={[styles.question, quote]}>{translations.question ?? entry.question}</Text>
             {!!entry.encounterId && <Text style={styles.link} accessibilityRole="button"
-              onPress={() => translate('question', entry.encounterId!)}>{translations.question ? 'Show original' : 'Translate question'}</Text>}
-            <Text style={styles.section}>Your answer</Text>
+              onPress={() => translate('question', entry.encounterId!)}>{translations.question ? t('common.showOriginal') : t('destiny.translateQuestion')}</Text>}
+            <Text style={styles.section}>{t('destiny.yourAnswer')}</Text>
             <Text style={styles.text}>{translations.own ?? entry.answer}</Text>
             {!!entry.encounterId && !!entry.strangerAnswer && <>
-              <Text style={styles.link} accessibilityRole="button" onPress={() => translate('own', entry.encounterId!)}>{translations.own ? 'Show original' : 'Translate your answer'}</Text>
+              <Text style={styles.link} accessibilityRole="button" onPress={() => translate('own', entry.encounterId!)}>{translations.own ? t('common.showOriginal') : t('destiny.translateYourAnswer')}</Text>
               <View style={styles.stranger}>
-                <Text style={styles.section}>Their answer</Text>
+                <Text style={styles.section}>{t('destiny.theirAnswer')}</Text>
                 <Text style={styles.text}>{translations.stranger ?? entry.strangerAnswer}</Text>
-                <Text style={styles.link} accessibilityRole="button" onPress={() => translate('stranger', entry.encounterId!)}>{translations.stranger ? 'Show original' : 'Translate their answer'}</Text>
+                <Text style={styles.link} accessibilityRole="button" onPress={() => translate('stranger', entry.encounterId!)}>{translations.stranger ? t('common.showOriginal') : t('destiny.translateTheirAnswer')}</Text>
               </View>
             </>}
           </View>
           {entry.status === 'matched' && !!entry.encounterId && <>
-            {entry.choseConnect ? <Text style={styles.muted}>Your choice stays private while they decide.</Text> :
+            {entry.choseConnect ? <Text style={styles.muted}>{t('destiny.choicePrivate')}</Text> :
               <View style={styles.actions}>
-                {[true, false].map(connect => <Button key={String(connect)} label={connect ? "I'd like to connect" : 'Let it go'}
+                {[true, false].map(connect => <Button key={String(connect)} label={connect ? t('destiny.connect') : t('destiny.letGo')}
                   variant={connect ? 'secondary' : 'brand'} disabled={busy} style={styles.action}
                   onPress={() => void act(async () => {
                     const value = await decideEncounter(entry.encounterId!, connect);
@@ -261,16 +280,16 @@ export function DestinyScreen() {
               <Avatar size={40} name={entry.profile.name} photoUrl={entry.profile.photoUrl} />
               <Text style={styles.text}>{entry.profile.name}</Text>
             </Pressable>
-            {!!entry.profile.conversationId && <Button label="Open chat" variant="secondary" onPress={() => router.push({
+            {!!entry.profile.conversationId && <Button label={t('destiny.openChat')} variant="secondary" onPress={() => router.push({
               pathname: '/(tabs)/connections/[conversationId]', params: { conversationId: entry.profile!.conversationId! },
             })} />}
           </View>}
-          {!!entry.encounterId && !!entry.strangerAnswer && (reported ? <Text style={styles.muted}>Report submitted.</Text> :
+          {!!entry.encounterId && !!entry.strangerAnswer && (reported ? <Text style={styles.muted}>{t('destiny.reportSubmitted')}</Text> :
             reporting ? <View style={styles.actions}>{REPORT_REASONS.map(reason => <Button key={reason}
-              label={reason} variant="brand" disabled={busy} onPress={() => void act(async () => {
+              label={t(REPORT_REASON_KEYS[reason])} variant="brand" disabled={busy} onPress={() => void act(async () => {
                 await reportEncounter(entry.encounterId!, reason); setReportedKey(entryKey); setReportKey(undefined);
-              })} />)}</View> : <Text style={styles.link} accessibilityRole="button" onPress={() => setReportKey(entryKey)}>Report answer</Text>)}
-          {!!nextAt && <Text style={styles.muted}>Next question in {countdown}</Text>}
+              })} />)}</View> : <Text style={styles.link} accessibilityRole="button" onPress={() => setReportKey(entryKey)}>{t('destiny.reportAnswer')}</Text>)}
+          {!!nextAt && <Text style={styles.muted}>{t('destiny.nextQuestionIn')} {countdown}</Text>}
         </>}
         {busy && <ActivityIndicator color="white" />}
       </ScrollView>
