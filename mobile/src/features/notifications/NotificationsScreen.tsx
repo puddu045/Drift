@@ -5,6 +5,10 @@ import { useRouter } from 'expo-router';
 
 import { Card } from '@/components/Card';
 import { ScreenContainer } from '@/components/ScreenContainer';
+import { useSession } from '@/features/auth/SessionProvider';
+import type { NotificationCreatedEvent } from '@/features/realtime/events';
+import { REALTIME_EVENTS } from '@/features/realtime/events';
+import { onRealtimeEvent } from '@/features/realtime/socket';
 import { colors, spacing, typography } from '@/theme';
 
 import { listNotifications, markNotificationsRead, Notification } from './api';
@@ -41,11 +45,27 @@ const icons: Record<Notification['type'], keyof typeof Ionicons.glyphMap> = {
 
 export function NotificationsScreen() {
   const router = useRouter();
+  const userId = useSession().session?.user.id;
   const [items, setItems] = useState<Notification[]>([]);
 
-  useEffect(() => {
+  const refresh = () => {
     listNotifications().then((all) => setItems(all.filter((n) => TRAY_TYPES.includes(n.type))));
+  };
+
+  useEffect(() => {
+    refresh();
   }, []);
+
+  // The server folds several reactions/replies on the same thought into one
+  // grouped row (extraCount, lastActorName) — reusing that grouping here
+  // instead of re-deriving it client-side means a targeted refetch, not a
+  // timer, each time a relevant event arrives while this screen is open.
+  useEffect(() => {
+    if (!userId) return;
+    return onRealtimeEvent<NotificationCreatedEvent>(REALTIME_EVENTS.notificationCreated, (event) => {
+      if (TRAY_TYPES.includes(event.type as Notification['type'])) refresh();
+    });
+  }, [userId]);
 
   const onPress = async (item: Notification) => {
     if (!item.readAt) {

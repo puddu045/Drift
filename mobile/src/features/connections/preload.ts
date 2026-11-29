@@ -1,7 +1,17 @@
+import { useEffect } from 'react';
 import { Image } from 'react-native';
 import { listConversations } from '@/features/messages/api';
 import { listNotifications } from '@/features/notifications/api';
 import { getPublicProfile, PublicProfile } from '@/features/profile/api';
+import type {
+  ConnectionRemovedEvent,
+  ConnectionRequestAcceptedEvent,
+  ConnectionRequestCancelledEvent,
+  ConnectionRequestCreatedEvent,
+  NotificationCreatedEvent,
+} from '@/features/realtime/events';
+import { REALTIME_EVENTS } from '@/features/realtime/events';
+import { onRealtimeEvent } from '@/features/realtime/socket';
 import { getCached, setCached } from '@/lib/prefetchCache';
 import { listConnections, listIncomingRequests } from './api';
 
@@ -75,4 +85,96 @@ export function preloadInbox(userId: string, force = false): Promise<Inbox> {
   });
   pending.set(userId, request);
   return request;
+}
+
+function patchInbox(userId: string, updater: (inbox: Inbox) => Inbox): void {
+  // Nothing cached yet (e.g. a socket event arrived before the first
+  // preloadInbox() resolved) — there's nothing to patch; the fetch already
+  // in flight will land the full, correct state shortly.
+  const current = cachedInbox(userId);
+  if (!current) return;
+  setCached('inbox:' + userId, updater(current));
+  listeners.forEach(listener => listener());
+}
+
+/** Keeps the cached inbox current from live socket events — connection
+ * requests, acceptances/cancellations, removals, and new-message badges —
+ * instead of the Connections screen/tab badge/bell needing a refetch (or a
+ * reopen) to see them. Call once, for the lifetime of the session (see
+ * RootNavigator). A dropped/absent socket is never fatal: the next
+ * preloadInbox() (on focus or pull-to-refresh) still catches up from REST. */
+export function useInboxRealtimeSync(userId: string | undefined): void {
+  useEffect(() => {
+    if (!userId) return;
+
+    const resolveProfile = (otherUserId: string) => {
+      if (cachedInbox(userId)?.profiles[otherUserId]) return;
+      getPublicProfile(otherUserId)
+        .then(profile => {
+          warmPhoto(profile.photoUrl);
+          patchInbox(userId, inbox => ({ ...inbox, profiles: { ...inbox.profiles, [otherUserId]: profile } }));
+        })
+        .catch(() => {});
+    };
+
+    const unsubscribers = [
+      onRealtimeEvent<ConnectionRequestCreatedEvent>(REALTIME_EVENTS.connectionRequestCreated, event => {
+        patchInbox(userId, inbox => ({
+          ...inbox,
+          requests: [
+            {
+              id: event.id,
+              senderId: event.senderId,
+              recipientId: userId,
+              status: 'pending',
+              introMessage: event.introMessage,
+              createdAt: event.createdAt,
+              senderProfile: inbox.profiles[event.senderId]
+                ? { displayName: inbox.profiles[event.senderId].displayName, photoUrl: inbox.profiles[event.senderId].photoUrl }
+                : null,
+            },
+            ...inbox.requests.filter(r => r.id !== event.id),
+          ],
+        }));
+        resolveProfile(event.senderId);
+      }),
+      onRealtimeEvent<ConnectionRequestAcceptedEvent>(REALTIME_EVENTS.connectionRequestAccepted, event => {
+        patchInbox(userId, inbox => ({
+          ...inbox,
+          requests: inbox.requests.filter(r => r.id !== event.requestId),
+          connections: [
+            {
+              id: event.connectionId,
+              otherUserId: event.otherUserId,
+              conversationId: event.conversationId,
+              createdAt: new Date().toISOString(),
+              isBlocked: false,
+            },
+            ...inbox.connections.filter(c => c.id !== event.connectionId),
+          ],
+        }));
+        resolveProfile(event.otherUserId);
+      }),
+      // Declined has no mobile UI surface to update — the app tracks no
+      // state for a request's *own* sender once it's sent (only the
+      // recipient-side incoming list is cached here), so there's nothing to
+      // patch; cancelled removes it from the recipient's incoming list.
+      onRealtimeEvent<ConnectionRequestCancelledEvent>(REALTIME_EVENTS.connectionRequestCancelled, event => {
+        patchInbox(userId, inbox => ({ ...inbox, requests: inbox.requests.filter(r => r.id !== event.requestId) }));
+      }),
+      onRealtimeEvent<ConnectionRemovedEvent>(REALTIME_EVENTS.connectionRemoved, event => {
+        patchInbox(userId, inbox => ({ ...inbox, connections: inbox.connections.filter(c => c.id !== event.connectionId) }));
+      }),
+      onRealtimeEvent<NotificationCreatedEvent>(REALTIME_EVENTS.notificationCreated, event => {
+        const conversationId = (event.payload as Record<string, unknown> | null)?.conversationId;
+        if (event.type !== 'message' || typeof conversationId !== 'string') return;
+        patchInbox(userId, inbox => ({
+          ...inbox,
+          badges: { ...inbox.badges, [conversationId]: (inbox.badges[conversationId] ?? 0) + 1 },
+        }));
+      }),
+    ];
+
+    return () => unsubscribers.forEach(unsubscribe => unsubscribe());
+  }, [userId]);
 }

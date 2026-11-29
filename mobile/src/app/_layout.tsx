@@ -10,6 +10,7 @@ import { ScreenContainer } from '@/components/ScreenContainer';
 import { AuthScreen } from '@/features/auth/AuthScreen';
 import { SessionProvider, useSession } from '@/features/auth/SessionProvider';
 import { WelcomeScreen } from '@/features/auth/WelcomeScreen';
+import { useInboxRealtimeSync } from '@/features/connections/preload';
 import { usePushRegistration } from '@/features/notifications/usePushRegistration';
 import { useRealtimeConnection } from '@/features/realtime/useRealtimeConnection';
 import { LocaleProvider } from '@/i18n';
@@ -21,6 +22,7 @@ function RootNavigator() {
   usePushRegistration(!!session);
   useRealtimeConnection(!!session);
   usePrefetchTabs(session?.user.id);
+  useInboxRealtimeSync(session?.user.id);
 
   // Pre-auth flow: Welcome (sunset background, picks a mode) → AuthScreen
   // (the actual sign-in/sign-up form). Not an Expo Router route of its own
