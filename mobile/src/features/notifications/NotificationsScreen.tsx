@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 
@@ -54,26 +54,33 @@ const icons: Record<Notification["type"], keyof typeof Ionicons.glyphMap> = {
   destiny_ready: "star-outline",
 };
 
+function unreadTrayItem(item: Notification) {
+  return !item.readAt && TRAY_TYPES.includes(item.type);
+}
+
 export function NotificationsScreen() {
   const router = useRouter();
   const userId = useSession().session?.user.id;
   const [items, setItems] = useState<Notification[]>(() =>
     userId
-      ? (cachedInbox(userId)?.notifications.filter((n) =>
-          TRAY_TYPES.includes(n.type),
-        ) ?? [])
+      ? (cachedInbox(userId)?.notifications.filter(unreadTrayItem) ?? [])
       : [],
   );
 
-  const refresh = () => {
-    listNotifications().then((all) =>
-      setItems(all.filter((n) => TRAY_TYPES.includes(n.type))),
-    );
-  };
+  const dismissed = useRef(new Set<string>());
+  const latest = useRef(0);
+  const refresh = useCallback(() => {
+    const version = ++latest.current;
+    listNotifications().then(all => {
+      if (version === latest.current) {
+        setItems(all.filter(n => unreadTrayItem(n) && !dismissed.current.has(n.id)));
+      }
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     refresh();
-  }, []);
+  }, [refresh]);
 
   // The server folds several reactions/replies on the same thought into one
   // grouped row (extraCount, lastActorName) — reusing that grouping here
@@ -87,23 +94,19 @@ export function NotificationsScreen() {
         if (TRAY_TYPES.includes(event.type as Notification["type"])) refresh();
       },
     );
-  }, [userId]);
+  }, [userId, refresh]);
 
-  const onPress = async (item: Notification) => {
-    if (!item.readAt) {
-      // Local-first, before the REST call resolves — onPress almost
-      // always navigates away right after this (see below), so the bell
-      // badge (which reads this same cache) needs to reflect the read
-      // state immediately rather than waiting on a round trip from a
-      // screen the user is already leaving.
-      if (userId) markNotificationRead(userId, item.id);
-      setItems((prev) =>
-        prev.map((n) =>
-          n.id === item.id ? { ...n, readAt: new Date().toISOString() } : n,
-        ),
-      );
-      await markNotificationsRead(item.groupIds);
-    }
+  const onPress = (item: Notification) => {
+    if (dismissed.current.has(item.id)) return;
+    dismissed.current.add(item.id);
+    setItems(prev => prev.filter(n => n.id !== item.id));
+    void markNotificationsRead(item.groupIds).then(() => {
+      if (userId) markNotificationRead(userId, item.groupIds);
+    }).catch(() => {
+      dismissed.current.delete(item.id);
+      setItems(prev => prev.some(n => n.id === item.id) ? prev : [item, ...prev]);
+      refresh();
+    });
 
     if (item.type === "reaction" || item.type === "reply") {
       const thoughtId = item.payload.thoughtId;
