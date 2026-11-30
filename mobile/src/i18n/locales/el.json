@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "Σε ποια γλώσσα είναι το αρχικό κείμενο;",
+  "translation.otherLanguage": "Άλλη γλώσσα",
   "tabs.universe": "Σύμπαν",
   "tabs.destiny": "Πεπρωμένο",
   "tabs.mySpace": "Ο χώρος μου",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "Η απάντησή τους",
   "destiny.answerPlaceholder": "Γράψε την απάντησή σου…",
   "destiny.submit": "Άσε το πεπρωμένο να αποφασίσει ✧",
-  "destiny.answersRevealed": "Οι απαντήσεις σας αποκαλύπτονται όταν γίνει η αντιστοίχιση.",
+  "destiny.answersRevealed": "Μόλις βρεθεί ταίρι, θα μπορείτε να δείτε ο ένας την απάντηση και το δημόσιο προφίλ του άλλου.",
   "destiny.paused": "Η συμμετοχή στο Πεπρωμένο έχει διακοπεί σήμερα.",
   "destiny.connect": "Θα ήθελα να συνδεθούμε",
   "destiny.letGo": "Άφησέ το",

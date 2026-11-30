@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "Vilket språk är originaltexten på?",
+  "translation.otherLanguage": "Ett annat språk",
   "tabs.universe": "Universum",
   "tabs.destiny": "Öde",
   "tabs.mySpace": "Min plats",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "Deras svar",
   "destiny.answerPlaceholder": "Skriv ditt svar…",
   "destiny.submit": "Låt ödet avgöra ✧",
-  "destiny.answersRevealed": "Era svar avslöjas när ni matchas.",
+  "destiny.answersRevealed": "Efter en matchning kan ni se varandras svar och offentliga profiler.",
   "destiny.paused": "Deltagandet i Öde är pausat i dag.",
   "destiny.connect": "Jag vill gärna ansluta",
   "destiny.letGo": "Släpp det",

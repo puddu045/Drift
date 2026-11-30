@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "原文是什么语言？",
+  "translation.otherLanguage": "其他语言",
   "tabs.universe": "宇宙",
   "tabs.destiny": "命运",
   "tabs.mySpace": "我的空间",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "对方的回答",
   "destiny.answerPlaceholder": "写下你的回答…",
   "destiny.submit": "交给命运 ✧",
-  "destiny.answersRevealed": "匹配成功后，你们的回答才会揭晓。",
+  "destiny.answersRevealed": "配对后，你们可以查看彼此的回答和公开资料。",
   "destiny.paused": "今天命运的参与已暂停。",
   "destiny.connect": "我想建立连接",
   "destiny.letGo": "放手",

@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "In welke taal is de oorspronkelijke tekst?",
+  "translation.otherLanguage": "Een andere taal",
   "tabs.universe": "Universum",
   "tabs.destiny": "Lot",
   "tabs.mySpace": "Mijn ruimte",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "Hun antwoord",
   "destiny.answerPlaceholder": "Schrijf je antwoord…",
   "destiny.submit": "Laat het lot beslissen ✧",
-  "destiny.answersRevealed": "Jullie antwoorden worden onthuld zodra jullie zijn gekoppeld.",
+  "destiny.answersRevealed": "Na een match kunnen jullie elkaars antwoord en openbare profiel bekijken.",
   "destiny.paused": "Deelname aan Lot is vandaag gepauzeerd.",
   "destiny.connect": "Ik wil graag connecten",
   "destiny.letGo": "Laat het los",

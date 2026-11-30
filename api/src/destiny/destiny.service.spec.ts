@@ -19,6 +19,7 @@ function setup() {
   const flags = { assertNotDisabled: vi.fn() };
   const translation = {
     getPreferredLanguage: vi.fn().mockResolvedValue('es'),
+    checkOriginal: vi.fn().mockResolvedValue(null),
     reserveDailyQuota: vi.fn().mockResolvedValue(true),
     translateBatch: vi.fn().mockResolvedValue(['Una pregunta']),
   };
@@ -90,7 +91,7 @@ describe('Destiny', () => {
     expect(translation.translateBatch).not.toHaveBeenCalled();
   });
 
-  it('hides identities and the peer decision, then hides the answer after a block', async () => {
+  it('shows the matched public profile and hides it after a block', async () => {
     const { service, tx } = setup();
     const peer = {
       userId: 'peer',
@@ -112,13 +113,10 @@ describe('Destiny', () => {
     const result = await service.encounter('viewer', 'encounter');
     expect(result).toMatchObject({
       status: 'matched',
-      profile: null,
+      profile: { id: 'peer', name: 'Private Name', photoUrl: 'private-photo', conversationId: null },
       choseConnect: false,
       strangerAnswer: 'Their answer',
     });
-    expect(JSON.stringify(result)).not.toMatch(
-      /Private Name|private-photo|peer/,
-    );
     tx.block.findFirst.mockResolvedValue({ id: 'block' });
     await expect(
       service.encounter('viewer', 'encounter'),

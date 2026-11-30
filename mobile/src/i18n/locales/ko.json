@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "원문은 어떤 언어인가요?",
+  "translation.otherLanguage": "다른 언어",
   "tabs.universe": "우주",
   "tabs.destiny": "운명",
   "tabs.mySpace": "내 공간",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "상대 답변",
   "destiny.answerPlaceholder": "답변을 작성하세요…",
   "destiny.submit": "운명에 맡기기 ✧",
-  "destiny.answersRevealed": "매칭되면 두 사람의 답변이 공개돼요.",
+  "destiny.answersRevealed": "매칭되면 서로의 답변과 공개 프로필을 볼 수 있어요.",
   "destiny.paused": "오늘은 운명 참여가 일시 중지되었어요.",
   "destiny.connect": "연결하고 싶어요",
   "destiny.letGo": "보내주기",

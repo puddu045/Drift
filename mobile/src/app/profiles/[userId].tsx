@@ -4,5 +4,5 @@ import { PublicProfileScreen } from '@/features/profile/PublicProfileScreen';
 
 export default function PublicProfileRoute() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
-  return <PublicProfileScreen userId={userId} />;
+  return <PublicProfileScreen key={userId} userId={userId} />;
 }

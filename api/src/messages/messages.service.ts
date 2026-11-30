@@ -180,7 +180,7 @@ export class MessagesService {
   }
 
   /** On-demand only — never called automatically, just from a "Translate" tap. */
-  async translateMessage(viewerId: string, conversationId: string, messageId: string) {
+  async translateMessage(viewerId: string, conversationId: string, messageId: string, confirmedTarget?: string) {
     await this.requireActiveParticipant(viewerId, conversationId);
     const message = await this.prisma.message.findUnique({
       where: { id: messageId },
@@ -195,6 +195,8 @@ export class MessagesService {
       throw new BadRequestException('Set a preferred language in your profile before translating.');
     }
 
+    const original = await this.translation.checkOriginal(message.text, preferredLanguage, confirmedTarget);
+    if (original) return original;
     if (!(await this.translation.reserveDailyQuota(viewerId, 'message', message.id))) {
       throw new ForbiddenException(
         `You can translate up to ${dailyTranslateLimit()} items per day. Try again tomorrow.`,

@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "ข้อความต้นฉบับเป็นภาษาอะไร",
+  "translation.otherLanguage": "ภาษาอื่น",
   "tabs.universe": "จักรวาล",
   "tabs.destiny": "โชคชะตา",
   "tabs.mySpace": "พื้นที่ของฉัน",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "คำตอบของเขา",
   "destiny.answerPlaceholder": "เขียนคำตอบของคุณ…",
   "destiny.submit": "ให้โชคชะตาตัดสิน ✧",
-  "destiny.answersRevealed": "คำตอบของคุณทั้งคู่จะถูกเปิดเผยเมื่อจับคู่กันแล้ว",
+  "destiny.answersRevealed": "เมื่อจับคู่แล้ว คุณทั้งสองจะเห็นคำตอบและโปรไฟล์สาธารณะของกันและกัน",
   "destiny.paused": "การเข้าร่วมโชคชะตาถูกหยุดชั่วคราวในวันนี้",
   "destiny.connect": "ฉันอยากเชื่อมต่อ",
   "destiny.letGo": "ปล่อยไป",

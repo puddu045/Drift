@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "Văn bản gốc viết bằng ngôn ngữ nào?",
+  "translation.otherLanguage": "Ngôn ngữ khác",
   "tabs.universe": "Vũ trụ",
   "tabs.destiny": "Định mệnh",
   "tabs.mySpace": "Góc của tôi",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "Câu trả lời của họ",
   "destiny.answerPlaceholder": "Viết câu trả lời của bạn…",
   "destiny.submit": "Hãy để định mệnh quyết định ✧",
-  "destiny.answersRevealed": "Câu trả lời của hai bạn sẽ được tiết lộ khi được ghép đôi.",
+  "destiny.answersRevealed": "Sau khi được ghép đôi, hai bạn có thể xem câu trả lời và hồ sơ công khai của nhau.",
   "destiny.paused": "Hôm nay việc tham gia Định mệnh đang tạm dừng.",
   "destiny.connect": "Tôi muốn kết nối",
   "destiny.letGo": "Buông bỏ",

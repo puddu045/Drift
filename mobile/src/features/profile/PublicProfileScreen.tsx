@@ -54,8 +54,11 @@ export function PublicProfileScreen({ userId }: Props) {
   const router = useRouter();
   const { t } = useTranslation();
   const { session } = useSession();
+  const viewerId = session?.user.id;
   const [profile, setProfile] = useState<PublicProfile | null>(() => session ? cachedInbox(session.user.id)?.profiles[userId] ?? null : null);
   const [thoughts, setThoughts] = useState<AuthoredThought[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [reporting, setReporting] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [viewingThought, setViewingThought] = useState<AuthoredThought | null>(null);
@@ -64,9 +67,17 @@ export function PublicProfileScreen({ userId }: Props) {
   const bioTranslation = useTranslatable(() => translateBio(userId));
 
   useEffect(() => {
-    getPublicProfile(userId).then(setProfile).catch(() => {});
-    getPublicThoughtsByAuthor(userId).then(setThoughts).catch(() => {});
-  }, [userId]);
+    let active = true;
+    getPublicProfile(userId).then(value => {
+      if (active) setProfile(value);
+    }).catch(() => {
+      if (active) setLoadFailed(true);
+    });
+    getPublicThoughtsByAuthor(userId).then(value => {
+      if (active) setThoughts(value);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [userId, viewerId, attempt]);
 
   const onConnect = async () => {
     if (!session) return;
@@ -101,7 +112,15 @@ export function PublicProfileScreen({ userId }: Props) {
         </Pressable>
       </View>
 
-      {!profile ? (
+      {loadFailed ? (
+        <View style={styles.content}>
+          <Button label={t('destiny.tryAgain')} variant="secondary" onPress={() => {
+            setLoadFailed(false);
+            setProfile(null);
+            setAttempt(value => value + 1);
+          }} />
+        </View>
+      ) : !profile ? (
         <ActivityIndicator color={colors.accent} style={styles.loading} />
       ) : (
         <View style={styles.content}>

@@ -113,7 +113,8 @@ export class DestinyController {
     @CurrentUser() user: AuthenticatedUser,
     @Body({ schema: translationSchema })
     body: z.output<typeof translationSchema>,
+    @Query('confirmedTarget') confirmedTarget?: string,
   ) {
-    return this.destiny.translate(user.id, body);
+    return this.destiny.translate(user.id, { ...body, confirmedTarget });
   }
 }

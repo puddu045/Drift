@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "Apakah bahasa teks asal?",
+  "translation.otherLanguage": "Bahasa lain",
   "tabs.universe": "Alam Semesta",
   "tabs.destiny": "Destini",
   "tabs.mySpace": "Ruang saya",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "Jawapan mereka",
   "destiny.answerPlaceholder": "Tulis jawapan anda…",
   "destiny.submit": "Biarkan takdir menentukan ✧",
-  "destiny.answersRevealed": "Jawapan anda didedahkan apabila anda dipadankan.",
+  "destiny.answersRevealed": "Selepas dipadankan, anda berdua boleh melihat jawapan dan profil awam satu sama lain.",
   "destiny.paused": "Penyertaan dalam Destini dijeda hari ini.",
   "destiny.connect": "Saya ingin berhubung",
   "destiny.letGo": "Lepaskan",

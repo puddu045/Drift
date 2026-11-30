@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "मूल टेक्स्ट किस भाषा में है?",
+  "translation.otherLanguage": "कोई दूसरी भाषा",
   "tabs.universe": "ब्रह्मांड",
   "tabs.destiny": "नियति",
   "tabs.mySpace": "मेरी जगह",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "उनका जवाब",
   "destiny.answerPlaceholder": "अपना जवाब लिखें…",
   "destiny.submit": "नियति को तय करने दें ✧",
-  "destiny.answersRevealed": "मैच होने पर आपके जवाब सामने आते हैं।",
+  "destiny.answersRevealed": "मैच होने पर आप एक-दूसरे का जवाब और सार्वजनिक प्रोफ़ाइल देख सकेंगे।",
   "destiny.paused": "आज नियति में भागीदारी रुकी हुई है।",
   "destiny.connect": "मैं कनेक्ट करना चाहता/चाहती हूँ",
   "destiny.letGo": "जाने दें",

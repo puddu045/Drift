@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "原文は何語ですか？",
+  "translation.otherLanguage": "その他の言語",
   "tabs.universe": "ユニバース",
   "tabs.destiny": "デスティニー",
   "tabs.mySpace": "マイスペース",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "相手の回答",
   "destiny.answerPlaceholder": "回答を書く…",
   "destiny.submit": "運命に任せる ✧",
-  "destiny.answersRevealed": "マッチすると、お互いの回答が明かされます。",
+  "destiny.answersRevealed": "マッチすると、お互いの回答と公開プロフィールを見られます。",
   "destiny.paused": "本日はデスティニーへの参加を一時停止しています。",
   "destiny.connect": "つながりたい",
   "destiny.letGo": "手放す",

@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "అసలు వచనం ఏ భాషలో ఉంది?",
+  "translation.otherLanguage": "వేరే భాష",
   "tabs.universe": "విశ్వం",
   "tabs.destiny": "విధి",
   "tabs.mySpace": "నా చోటు",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "వారి సమాధానం",
   "destiny.answerPlaceholder": "మీ సమాధానం రాయండి…",
   "destiny.submit": "విధిని నిర్ణయించనివ్వండి ✧",
-  "destiny.answersRevealed": "మీరు మ్యాచ్ అయినప్పుడు మీ సమాధానాలు వెల్లడవుతాయి.",
+  "destiny.answersRevealed": "మ్యాచ్ కుదిరిన తర్వాత మీరు ఒకరి సమాధానాన్ని, పబ్లిక్ ప్రొఫైల్‌ను మరొకరు చూడవచ్చు.",
   "destiny.paused": "ఈరోజు విధిలో పాల్గొనడం నిలిపివేయబడింది.",
   "destiny.connect": "నేను కనెక్ట్ అవ్వాలనుకుంటున్నాను",
   "destiny.letGo": "వదిలేయండి",

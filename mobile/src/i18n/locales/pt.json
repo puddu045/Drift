@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "Em que idioma está o texto original?",
+  "translation.otherLanguage": "Outro idioma",
   "tabs.universe": "Universo",
   "tabs.destiny": "Destino",
   "tabs.mySpace": "Meu espaço",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "Resposta da outra pessoa",
   "destiny.answerPlaceholder": "Escreva sua resposta…",
   "destiny.submit": "Deixe o destino decidir ✧",
-  "destiny.answersRevealed": "Suas respostas são reveladas quando você for combinado.",
+  "destiny.answersRevealed": "Após a combinação, vocês poderão ver a resposta e o perfil público um do outro.",
   "destiny.paused": "A participação no Destino está pausada hoje.",
   "destiny.connect": "Gostaria de me conectar",
   "destiny.letGo": "Deixar pra lá",

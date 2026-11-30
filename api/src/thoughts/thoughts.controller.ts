@@ -81,8 +81,8 @@ export class ThoughtsController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post(':id/translate')
   @HttpCode(200)
-  translateOne(@CurrentUser() user: AuthenticatedUser, @Param('id', { schema: idParamSchema }) id: string) {
-    return this.thoughts.translateOne(user.id, id);
+  translateOne(@CurrentUser() user: AuthenticatedUser, @Param('id', { schema: idParamSchema }) id: string, @Query('confirmedTarget') confirmedTarget?: string) {
+    return this.thoughts.translateOne(user.id, id, confirmedTarget);
   }
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
@@ -91,8 +91,7 @@ export class ThoughtsController {
   translateReply(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', { schema: idParamSchema }) id: string,
-    @Param('replyId', { schema: idParamSchema }) replyId: string,
-  ) {
-    return this.thoughts.translateReply(user.id, id, replyId);
+    @Param('replyId', { schema: idParamSchema }) replyId: string, @Query('confirmedTarget') confirmedTarget?: string) {
+    return this.thoughts.translateReply(user.id, id, replyId, confirmedTarget);
   }
 }

@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "Maandishi ya awali yako katika lugha gani?",
+  "translation.otherLanguage": "Lugha nyingine",
   "tabs.universe": "Ulimwengu",
   "tabs.destiny": "Hatima",
   "tabs.mySpace": "Nafasi yangu",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "Jibu lao",
   "destiny.answerPlaceholder": "Andika jibu lako…",
   "destiny.submit": "Acha hatima iamue ✧",
-  "destiny.answersRevealed": "Majibu yenu yanafichuliwa mtakapolinganishwa.",
+  "destiny.answersRevealed": "Mkipata mwenzi, kila mmoja ataweza kuona jibu na wasifu wa umma wa mwenzake.",
   "destiny.paused": "Ushiriki katika Hatima umesitishwa leo.",
   "destiny.connect": "Ningependa kuunganishwa",
   "destiny.letGo": "Achilia",

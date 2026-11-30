@@ -39,7 +39,7 @@ export class ThoughtsService {
    * language set (UserPreferences.preferredLanguage); the mobile app prompts
    * for one the first time this is needed if it isn't set yet.
    */
-  async translateOne(viewerId: string, thoughtId: string) {
+  async translateOne(viewerId: string, thoughtId: string, confirmedTarget?: string) {
     const thought = await this.prisma.thought.findUnique({
       where: { id: thoughtId },
       select: { id: true, text: true, authorId: true, isPublic: true, deletedAt: true },
@@ -54,6 +54,8 @@ export class ThoughtsService {
       throw new BadRequestException('Set a preferred language in your profile before translating.');
     }
 
+    const original = await this.translation.checkOriginal(thought.text, preferredLanguage, confirmedTarget);
+    if (original) return original;
     if (!(await this.translation.reserveDailyQuota(viewerId, 'thought', thought.id))) {
       throw new ForbiddenException(
         `You can translate up to ${dailyTranslateLimit()} items per day. Try again tomorrow.`,
@@ -67,7 +69,7 @@ export class ThoughtsService {
   }
 
   /** Same as translateOne, for a single reply — visible to whoever can see its parent thought. */
-  async translateReply(viewerId: string, thoughtId: string, replyId: string) {
+  async translateReply(viewerId: string, thoughtId: string, replyId: string, confirmedTarget?: string) {
     const reply = await this.prisma.thoughtReply.findUnique({
       where: { id: replyId },
       select: { id: true, thoughtId: true, text: true, deletedAt: true },
@@ -90,6 +92,8 @@ export class ThoughtsService {
       throw new BadRequestException('Set a preferred language in your profile before translating.');
     }
 
+    const original = await this.translation.checkOriginal(reply.text, preferredLanguage, confirmedTarget);
+    if (original) return original;
     if (!(await this.translation.reserveDailyQuota(viewerId, 'reply', reply.id))) {
       throw new ForbiddenException(
         `You can translate up to ${dailyTranslateLimit()} items per day. Try again tomorrow.`,

@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "ಮೂಲ ಪಠ್ಯ ಯಾವ ಭಾಷೆಯಲ್ಲಿದೆ?",
+  "translation.otherLanguage": "ಬೇರೆ ಭಾಷೆ",
   "tabs.universe": "ವಿಶ್ವ",
   "tabs.destiny": "ಹಣೆಬರಹ",
   "tabs.mySpace": "ನನ್ನ ಜಾಗ",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "ಅವರ ಉತ್ತರ",
   "destiny.answerPlaceholder": "ನಿಮ್ಮ ಉತ್ತರವನ್ನು ಬರೆಯಿರಿ…",
   "destiny.submit": "ಹಣೆಬರಹ ನಿರ್ಧರಿಸಲಿ ✧",
-  "destiny.answersRevealed": "ನೀವು ಹೊಂದಾಣಿಕೆಯಾದಾಗ ನಿಮ್ಮ ಉತ್ತರಗಳು ಬಹಿರಂಗಗೊಳ್ಳುತ್ತವೆ.",
+  "destiny.answersRevealed": "ಹೊಂದಾಣಿಕೆಯಾದ ನಂತರ ನೀವು ಪರಸ್ಪರರ ಉತ್ತರ ಮತ್ತು ಸಾರ್ವಜನಿಕ ಪ್ರೊಫೈಲ್ ನೋಡಬಹುದು.",
   "destiny.paused": "ಇಂದು ಹಣೆಬರಹದಲ್ಲಿ ಭಾಗವಹಿಸುವಿಕೆಯನ್ನು ವಿರಾಮಗೊಳಿಸಲಾಗಿದೆ.",
   "destiny.connect": "ನಾನು ಸಂಪರ್ಕಿಸಲು ಬಯಸುತ್ತೇನೆ",
   "destiny.letGo": "ಬಿಟ್ಟುಬಿಡಿ",

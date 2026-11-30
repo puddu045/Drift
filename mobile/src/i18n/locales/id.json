@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "Apa bahasa teks aslinya?",
+  "translation.otherLanguage": "Bahasa lain",
   "tabs.universe": "Semesta",
   "tabs.destiny": "Takdir",
   "tabs.mySpace": "Ruangku",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "Jawaban mereka",
   "destiny.answerPlaceholder": "Tulis jawabanmu…",
   "destiny.submit": "Biarkan takdir yang menentukan ✧",
-  "destiny.answersRevealed": "Jawaban kalian terungkap saat kalian dicocokkan.",
+  "destiny.answersRevealed": "Setelah cocok, kalian bisa saling melihat jawaban dan profil publik.",
   "destiny.paused": "Partisipasi di Takdir dijeda hari ini.",
   "destiny.connect": "Saya ingin terhubung",
   "destiny.letGo": "Lepaskan",

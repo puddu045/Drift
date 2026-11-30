@@ -1,6 +1,6 @@
 import { ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, AppState, Keyboard, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useFonts, PlayfairDisplay_400Regular_Italic } from '@expo-google-fonts/playfair-display';
 import { Avatar } from '@/components/Avatar';
@@ -206,9 +206,20 @@ export function DestinyScreen() {
     } else {
       void act(async () => {
         const result = await translateDestiny(field, id, !id ? previousQuestion?.questionId : undefined);
-        showTranslation(field, result.translatedText);
+        if (!result.alreadyOriginal) showTranslation(field, result.translatedText);
       });
     }
+  }
+
+  function translationControl(field: 'question' | 'stranger', id?: string) {
+    const label = translations[field] ? t('common.showOriginal') : t('common.translate');
+    return (
+      <Pressable style={styles.translateRow} accessibilityRole="button" accessibilityLabel={label}
+        disabled={busy} onPress={() => translate(field, id)}>
+        <Text style={styles.link}>{label}</Text>
+        <MaterialIcons name="translate" size={14} color={styles.link.color} />
+      </Pressable>
+    );
   }
 
   const quote = fonts ? styles.serif : undefined;
@@ -236,7 +247,7 @@ export function DestinyScreen() {
             <Ionicons name="time-outline" color="white" size={23} />
           </Pressable>}
         </View>
-        <View style={[{ gap }, centerDailyForm && styles.centerDailyForm]}>
+        <View style={[{ gap }, (centerDailyForm || (!browsing && entry?.status === 'waiting')) && styles.centerContent]}>
           {!browsing && <Stars size={Math.round(25 + 6 * room)} />}
           <Text style={[styles.title, quote, { fontSize: Math.round(23 + 3 * room) }]}>{browsing ? t('destiny.historyTitle') : t('destiny.heroTitle')}</Text>
           {!browsing && !selected && <Text style={[styles.heading, { lineHeight: Math.round(21 + 3 * room) }]}>{t('destiny.tagline')}</Text>}
@@ -267,7 +278,7 @@ export function DestinyScreen() {
             <View style={[styles.glass, { padding: Math.round(12 + 4 * room), gap: Math.round(5 + 4 * room) }]}>
               <Text style={styles.muted}>{previousQuestion ? t('destiny.previousQuestion') : t('destiny.todaysQuestion')}</Text>
               <Text style={[styles.question, quote, { lineHeight: Math.round(26 + 4 * room) }]}>{translations.question ?? previousQuestion?.text ?? today.question}</Text>
-              <Text style={styles.link} accessibilityRole="button" onPress={() => translate('question')}>{translations.question ? t('common.showOriginal') : t('common.translate')}</Text>
+              {translationControl('question')}
               {today.acceptingAnswers && <>
                 <TextInput ref={answerInput} value={input} onChangeText={setInput} multiline maxLength={250}
                   style={[styles.input, { height: Math.round(68 + 28 * room) }]}
@@ -294,18 +305,30 @@ export function DestinyScreen() {
           </>}
           {!browsing && entry && <>
             <Text accessibilityLiveRegion="polite" style={styles.heading}>{t(STATUS_COPY_KEYS[entry.status])}</Text>
+            {entry.profile && <View style={styles.glass}>
+              <Pressable style={styles.profile} accessibilityRole="button" onPress={() =>
+                router.push({ pathname: '/profiles/[userId]', params: { userId: entry.profile!.id } })}>
+                <Avatar size={40} name={entry.profile.name} photoUrl={entry.profile.photoUrl} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.text}>{entry.profile.name}</Text>
+                  <Text style={styles.profileLink}>{t('thought.viewProfile')}</Text>
+                </View>
+                <Ionicons name="chevron-forward" color="white" size={20} />
+              </Pressable>
+              {!!entry.profile.conversationId && <Button label={t('destiny.openChat')} variant="secondary" onPress={() => router.push({
+                pathname: '/(tabs)/connections/[conversationId]', params: { conversationId: entry.profile!.conversationId! },
+              })} />}
+            </View>}
             <View style={styles.glass}>
               <Text style={[styles.question, quote]}>{translations.question ?? entry.question}</Text>
-              {!!entry.encounterId && <Text style={styles.link} accessibilityRole="button"
-                onPress={() => translate('question', entry.encounterId!)}>{translations.question ? t('common.showOriginal') : t('destiny.translateQuestion')}</Text>}
+              {!!entry.encounterId && translationControl('question', entry.encounterId)}
               <Text style={styles.section}>{t('destiny.yourAnswer')}</Text>
-              <Text style={styles.text}>{translations.own ?? entry.answer}</Text>
+              <Text style={styles.text}>{entry.answer}</Text>
               {!!entry.encounterId && !!entry.strangerAnswer && <>
-                <Text style={styles.link} accessibilityRole="button" onPress={() => translate('own', entry.encounterId!)}>{translations.own ? t('common.showOriginal') : t('destiny.translateYourAnswer')}</Text>
                 <View style={styles.stranger}>
                   <Text style={styles.section}>{t('destiny.theirAnswer')}</Text>
                   <Text style={styles.text}>{translations.stranger ?? entry.strangerAnswer}</Text>
-                  <Text style={styles.link} accessibilityRole="button" onPress={() => translate('stranger', entry.encounterId!)}>{translations.stranger ? t('common.showOriginal') : t('destiny.translateTheirAnswer')}</Text>
+                  {translationControl('stranger', entry.encounterId)}
                 </View>
               </>}
             </View>
@@ -323,16 +346,6 @@ export function DestinyScreen() {
                     })} />)}
                 </View>}
             </>}
-            {entry.profile && <View style={styles.glass}>
-              <Pressable style={styles.profile} accessibilityRole="button" onPress={() =>
-                router.push({ pathname: '/profiles/[userId]', params: { userId: entry.profile!.id } })}>
-                <Avatar size={40} name={entry.profile.name} photoUrl={entry.profile.photoUrl} />
-                <Text style={styles.text}>{entry.profile.name}</Text>
-              </Pressable>
-              {!!entry.profile.conversationId && <Button label={t('destiny.openChat')} variant="secondary" onPress={() => router.push({
-                pathname: '/(tabs)/connections/[conversationId]', params: { conversationId: entry.profile!.conversationId! },
-              })} />}
-            </View>}
             {!!entry.encounterId && !!entry.strangerAnswer && (reported ? <Text style={styles.muted}>{t('destiny.reportSubmitted')}</Text> :
               reporting ? <View style={styles.actions}>{REPORT_REASONS.map(reason => <Button key={reason}
                 label={t(REPORT_REASON_KEYS[reason])} variant="brand" disabled={busy} onPress={() => void act(async () => {
@@ -349,7 +362,8 @@ export function DestinyScreen() {
 
 const styles = StyleSheet.create({
   content: { flexGrow: 1, width: '100%', maxWidth: 540, alignSelf: 'center', paddingHorizontal: spacing.lg },
-  centerDailyForm: { flexGrow: 1, justifyContent: 'center' },
+  profileLink: { color: 'white', textDecorationLine: 'underline' },
+  centerContent: { flexGrow: 1, justifyContent: 'center' },
   toolbar: { height: 46, alignItems: 'flex-start' },
   icon: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
   stars: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4 },
@@ -362,6 +376,7 @@ const styles = StyleSheet.create({
   error: { color: '#FFDDE4', textAlign: 'center' },
   text: { color: '#FFF9F4', fontSize: 16, lineHeight: 23 },
   link: { color: '#FFF4E7', textAlign: 'center', textDecorationLine: 'underline', paddingVertical: 5 },
+  translateRow: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 4 },
   question: { color: '#FFF9F4', textAlign: 'center', fontSize: 22, lineHeight: 30 },
   glass: { borderRadius: 24, backgroundColor: 'rgba(27,21,54,0.55)', borderColor: 'rgba(255,255,255,0.34)', borderWidth: 1, padding: 16, gap: 9 },
   input: { color: 'white', padding: 12, textAlignVertical: 'top', borderRadius: 14, backgroundColor: 'rgba(16,11,40,0.38)', fontSize: 16 },

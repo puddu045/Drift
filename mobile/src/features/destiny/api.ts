@@ -1,3 +1,4 @@
+import { requestTranslation } from '@/lib/requestTranslation';
 import { api } from '@/lib/api';
 
 export type Encounter = {
@@ -34,4 +35,4 @@ export const getDestinyHistory = (before?: string) => api.get<{ entries: Encount
   '/destiny/history' + (before ? `?before=${before.slice(0, 10)}` : ''),
 );
 export const translateDestiny = (field: DestinyField, encounterId?: string, previousQuestionId?:string) =>
-  api.post<{ translatedText: string; language: string }>('/destiny/translate', { field, encounterId, previousQuestionId });
+  requestTranslation('/destiny/translate', { field, encounterId, previousQuestionId });

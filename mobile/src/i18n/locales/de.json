@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "In welcher Sprache ist der Originaltext?",
+  "translation.otherLanguage": "Eine andere Sprache",
   "tabs.universe": "Universum",
   "tabs.destiny": "Schicksal",
   "tabs.mySpace": "Mein Bereich",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "Ihre Antwort",
   "destiny.answerPlaceholder": "Schreibe deine Antwort…",
   "destiny.submit": "Lass das Schicksal entscheiden ✧",
-  "destiny.answersRevealed": "Eure Antworten werden enthüllt, sobald ihr zusammengebracht wurdet.",
+  "destiny.answersRevealed": "Nach einem Match könnt ihr die Antwort und das öffentliche Profil der anderen Person sehen.",
   "destiny.paused": "Die Teilnahme am Schicksal ist heute pausiert.",
   "destiny.connect": "Ich möchte mich verbinden",
   "destiny.letGo": "Loslassen",

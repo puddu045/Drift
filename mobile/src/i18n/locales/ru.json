@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "На каком языке исходный текст?",
+  "translation.otherLanguage": "Другой язык",
   "tabs.universe": "Вселенная",
   "tabs.destiny": "Судьба",
   "tabs.mySpace": "Мой уголок",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "Их ответ",
   "destiny.answerPlaceholder": "Напишите ваш ответ…",
   "destiny.submit": "Пусть решит судьба ✧",
-  "destiny.answersRevealed": "Ваши ответы раскроются, когда вас сведут вместе.",
+  "destiny.answersRevealed": "Когда найдётся пара, вы сможете увидеть ответы и публичные профили друг друга.",
   "destiny.paused": "Участие в Судьбе сегодня приостановлено.",
   "destiny.connect": "Я хочу соединиться",
   "destiny.letGo": "Отпустить",

@@ -1,6 +1,6 @@
 import { PillGradient } from '@/components/PillGradient';
 import { FlyingPlane } from '@/components/FlyingPlane';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { MoodId } from '@/theme';
 import { UnwrittenWordmark } from '@/components/UnwrittenWordmark';
@@ -12,7 +12,9 @@ import { getOwnProfile } from '@/features/profile/api';
 import { useFonts, PlayfairDisplay_500Medium } from '@expo-google-fonts/playfair-display';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { useTranslation } from '@/i18n';
-import type { Thought } from '@/features/thoughts/api';
+import { translateThought, type Thought } from '@/features/thoughts/api';
+import { useTranslatable } from '@/lib/useTranslatable';
+import { LanguagePickerModal } from '@/components/LanguagePickerModal';
 import { ApiError } from '@/lib/api';
 import { getCached, setCached } from '@/lib/prefetchCache';
 import { MODE_CACHE_KEYS, Mode, ModeData, loadFeed } from './feed';
@@ -40,6 +42,65 @@ const landscapes: Record<MoodId, number> = {
   deep: require('../../../assets/drift-sky-day.webp'), random: require('../../../assets/drift-sky-pastel.webp'),
 };
 
+function UniverseHeader({ personal = false, name = '' }: { personal?: boolean; name?: string }) {
+  const { t } = useTranslation();
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? t('universe.greetingMorning') : hour < 18 ? t('universe.greetingAfternoon') : t('universe.greetingEvening');
+  return <View style={styles.header}>
+    <UnwrittenWordmark size={34} />
+    <Text style={styles.title}>{personal ? t('tabs.mySpace') : greeting + (name ? ', ' + name : '')}</Text>
+    <Text style={styles.subtitle}>{personal ? t('mySpace.subtitle') : t('universe.subtitleWorld')}</Text>
+  </View>;
+}
+
+function FeedLoading({ mode = 'world' }: { mode?: Mode }) {
+  const { t } = useTranslation();
+  return <View style={styles.centered}>
+    <FlyingPlane />
+    <Text accessibilityLiveRegion="polite" style={styles.subtitle}>
+      {mode === 'world' ? t('universe.loadingWorld') : mode === 'mine' ? t('universe.loadingMine') : t('universe.loadingInteractions')}
+    </Text>
+  </View>;
+}
+
+export function UniverseStartupScreen() {
+  return <ScreenContainer floatingTabBar background="none">
+    <UniverseHeader />
+    <View style={styles.field}><FeedLoading /></View>
+  </ScreenContainer>;
+}
+
+function FeedCard({ thought, featured = false, fontsLoaded, notified, canTranslate, onOpen }: {
+  thought: Thought; featured?: boolean; fontsLoaded: boolean; notified: boolean;
+  canTranslate: boolean; onOpen: (thought: Thought, translated: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const translation = useTranslatable(() => translateThought(thought.id));
+  const text = translation.text ?? thought.text;
+  const caption = engagementLabel(thought, notified);
+  return <View style={featured ? styles.featureFrame : styles.tile}>
+    <Pressable accessibilityRole="button" style={featured ? undefined : styles.tileBody}
+      onPress={() => onOpen(thought, translation.showingTranslation)}>
+      {featured ? <ImageBackground source={landscapes[thought.mood]} style={styles.feature}>
+        <Text style={[styles.quote, fontsLoaded && { fontFamily: 'PlayfairDisplay_500Medium' }]}>&ldquo;{text}&rdquo;</Text>
+        <Text style={styles.caption}>{caption}</Text>
+      </ImageBackground> : <>
+        <LinearGradient pointerEvents="none" colors={moodGradients[thought.mood]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+          style={[StyleSheet.absoluteFill, { borderRadius: 22 }]} />
+        <Text numberOfLines={5} style={styles.tileText}>{text}</Text>
+        <Text style={[styles.caption, canTranslate && { paddingRight: 32 }]}>{caption}</Text>
+      </>}
+    </Pressable>
+    {canTranslate && <Pressable accessibilityRole="button" accessibilityLabel={t(translation.showingTranslation ? 'common.showOriginal' : 'common.translate')}
+      accessibilityState={{ selected: translation.showingTranslation, busy: translation.loading }}
+      disabled={translation.loading} onPress={translation.toggle} style={styles.cardTranslate}>
+      <MaterialIcons name="translate" size={19} color={translation.showingTranslation ? colors.accent : colors.textPrimary} />
+    </Pressable>}
+    {translation.error && <Text accessibilityRole="alert" style={styles.subtitle}>{translation.error}</Text>}
+    {translation.needsLanguage && <LanguagePickerModal selected={null} onSelect={translation.onLanguageChosen} onCancel={translation.dismissLanguagePrompt} />}
+  </View>;
+}
+
 export function UniverseScreen({ personal = false }: { personal?: boolean }) {
   const router = useRouter();
   const { t } = useTranslation();
@@ -48,8 +109,6 @@ export function UniverseScreen({ personal = false }: { personal?: boolean }) {
   const mode: Mode = personal ? (params.mode === 'interactions' ? 'interactions' : 'mine') : 'world';
   const [name, setName] = useState('');
   const [fontsLoaded] = useFonts({ PlayfairDisplay_500Medium });
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? t('universe.greetingMorning') : hour < 18 ? t('universe.greetingAfternoon') : t('universe.greetingEvening');
   const MODES: { id: Mode; label: string }[] = [
     { id: 'mine', label: t('universe.modeMine') },
     { id: 'interactions', label: t('universe.modeInteractions') },
@@ -64,6 +123,11 @@ export function UniverseScreen({ personal = false }: { personal?: boolean }) {
   }, [personal]));
 
   const [selected, setSelected] = useState<Thought | null>(null);
+  const [openTranslated, setOpenTranslated] = useState(false);
+  function openThought(thought: Thought, translated: boolean) {
+    setOpenTranslated(translated);
+    setSelected(thought);
+  }
   const initialData = getCached<ModeData>(MODE_CACHE_KEYS[mode] + ':' + userId);
   const [thoughts, setThoughts] = useState<Thought[]>(() => initialData?.thoughts ?? []);
   const [notifiedIds, setNotifiedIds] = useState<Set<string>>(() => initialData?.notifiedIds ?? new Set());
@@ -125,11 +189,7 @@ export function UniverseScreen({ personal = false }: { personal?: boolean }) {
 
   return (
     <ScreenContainer floatingTabBar background="none">
-      <View style={styles.header}>
-        <UnwrittenWordmark size={34} />
-        <Text style={styles.title}>{personal ? t('tabs.mySpace') : greeting + (name ? ', ' + name : '')}</Text>
-        <Text style={styles.subtitle}>{personal ? t('mySpace.subtitle') : t('universe.subtitleWorld')}</Text>
-      </View>
+      <UniverseHeader personal={personal} name={name} />
 
       {personal && <View style={styles.modeRow}>
         {MODES.map((m) => (
@@ -148,12 +208,7 @@ export function UniverseScreen({ personal = false }: { personal?: boolean }) {
 
       <View style={styles.field}>
         {loading && thoughts.length === 0 && (
-          <View style={styles.centered}>
-            <FlyingPlane />
-            <Text accessibilityLiveRegion="polite" style={styles.subtitle}>
-              {mode === 'world' ? t('universe.loadingWorld') : mode === 'mine' ? t('universe.loadingMine') : t('universe.loadingInteractions')}
-            </Text>
-          </View>
+          <FeedLoading mode={mode} />
         )}
         {error && (
           <View style={styles.centered}>
@@ -173,23 +228,11 @@ export function UniverseScreen({ personal = false }: { personal?: boolean }) {
           </View>
         )}
         <ScrollView contentContainerStyle={styles.feed}>
-          {ordered[0] && (
-            <Pressable style={styles.featureFrame} accessibilityRole="button" onPress={() => setSelected(ordered[0])}>
-              <ImageBackground source={landscapes[ordered[0].mood]} style={styles.feature}>
-                <Text style={[styles.quote, fontsLoaded && { fontFamily: 'PlayfairDisplay_500Medium' }]}>&ldquo;{ordered[0].text}&rdquo;</Text>
-                <Text style={styles.caption}>{engagementLabel(ordered[0], notifiedIds.has(ordered[0].id))}</Text>
-              </ImageBackground>
-            </Pressable>
-          )}
+          {ordered[0] && <FeedCard key={ordered[0].id} thought={ordered[0]} featured fontsLoaded={fontsLoaded}
+            notified={notifiedIds.has(ordered[0].id)} canTranslate={mode === 'world'} onOpen={openThought} />}
           <View style={styles.grid}>
-            {ordered.slice(1).map(thought => (
-              <Pressable key={thought.id} accessibilityRole="button" onPress={() => setSelected(thought)}
-                style={styles.tile}>
-                <LinearGradient pointerEvents="none" colors={moodGradients[thought.mood]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: 22 }]} />
-                <Text numberOfLines={5} style={styles.tileText}>{thought.text}</Text>
-                <Text style={styles.caption}>{engagementLabel(thought, notifiedIds.has(thought.id))}</Text>
-              </Pressable>
-            ))}
+            {ordered.slice(1).map(thought => <FeedCard key={thought.id} thought={thought} fontsLoaded={fontsLoaded}
+              notified={notifiedIds.has(thought.id)} canTranslate={mode === 'world'} onOpen={openThought} />)}
           </View>
         </ScrollView>
       </View>
@@ -209,6 +252,7 @@ export function UniverseScreen({ personal = false }: { personal?: boolean }) {
       {selected && (
         <ThoughtDetailOverlay
           thought={selected}
+          initialShowTranslation={openTranslated}
           onClose={() => setSelected(null)}
           onDeleted={() => {
             setThoughts((prev) => prev.filter((t) => t.id !== selected.id));
@@ -226,7 +270,9 @@ const styles = StyleSheet.create({
   feature: { minHeight: 205, padding: 26, borderRadius: 22, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', gap: 12 },
   quote: { color: '#131D39', fontSize: 16, lineHeight: 23, textAlign: 'center', letterSpacing: -0.35 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile: { boxShadow: '0px 3px 8px rgba(35,42,68,0.12)', width: '48%', minHeight: 125, borderRadius: 22, padding: 16, justifyContent: 'space-between', gap: 12 },
+  tile: { boxShadow: '0px 3px 8px rgba(35,42,68,0.12)', width: '48%', borderRadius: 22 },
+  cardTranslate: { position: 'absolute', bottom: 2, right: 2, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  tileBody: { flexGrow: 1, minHeight: 125, borderRadius: 22, padding: 16, justifyContent: 'space-between', gap: 12 },
   tileText: { color: colors.textPrimary, fontSize: 16, lineHeight: 21 },
   caption: { color: colors.textPrimary, fontSize: 12, textTransform: 'capitalize' },
   header: {

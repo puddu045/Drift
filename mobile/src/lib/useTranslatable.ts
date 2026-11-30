@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { updatePreferences } from '@/features/profile/api';
 import { ApiError } from '@/lib/api';
 
-type TranslateFn = () => Promise<{ translatedText: string; language: string }>;
+type TranslateFn = () => Promise<{ translatedText: string; language: string; alreadyOriginal?: boolean }>;
 
 /**
  * Drives a single "Translate" / "Show original" toggle for one piece of
@@ -39,6 +39,10 @@ export function useTranslatable(translateFn: TranslateFn, options?: { autoStart?
     setError(null);
     try {
       const result = await translateFn();
+      if (result.alreadyOriginal) {
+        setNeedsLanguage(false);
+        return;
+      }
       setTranslatedText(result.translatedText);
       setShowingTranslation(true);
       setNeedsLanguage(false);

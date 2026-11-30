@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "Якою мовою написано оригінал?",
+  "translation.otherLanguage": "Інша мова",
   "tabs.universe": "Всесвіт",
   "tabs.destiny": "Доля",
   "tabs.mySpace": "Мій простір",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "Їхня відповідь",
   "destiny.answerPlaceholder": "Напишіть вашу відповідь…",
   "destiny.submit": "Нехай вирішить доля ✧",
-  "destiny.answersRevealed": "Ваші відповіді відкриються, коли вас поєднають.",
+  "destiny.answersRevealed": "Коли знайдеться пара, ви зможете побачити відповіді й публічні профілі одне одного.",
   "destiny.paused": "Участь у Долі сьогодні призупинена.",
   "destiny.connect": "Я хочу з’єднатися",
   "destiny.letGo": "Відпустити",

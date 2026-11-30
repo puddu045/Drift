@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "മൂലപാഠം ഏത് ഭാഷയിലാണ്?",
+  "translation.otherLanguage": "മറ്റൊരു ഭാഷ",
   "tabs.universe": "പ്രപഞ്ചം",
   "tabs.destiny": "വിധി",
   "tabs.mySpace": "എന്റെ ഇടം",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "അവരുടെ ഉത്തരം",
   "destiny.answerPlaceholder": "നിങ്ങളുടെ ഉത്തരം എഴുതുക…",
   "destiny.submit": "വിധി തീരുമാനിക്കട്ടെ ✧",
-  "destiny.answersRevealed": "നിങ്ങൾ മാച്ച് ആകുമ്പോൾ നിങ്ങളുടെ ഉത്തരങ്ങൾ വെളിപ്പെടും.",
+  "destiny.answersRevealed": "ഒരു പൊരുത്തം ലഭിച്ചാൽ നിങ്ങൾക്ക് പരസ്പരം ഉത്തരവും പൊതു പ്രൊഫൈലും കാണാം.",
   "destiny.paused": "ഇന്ന് വിധിയിലെ പങ്കാളിത്തം താൽക്കാലികമായി നിർത്തിയിരിക്കുന്നു.",
   "destiny.connect": "എനിക്ക് ബന്ധപ്പെടാൻ താൽപ്പര്യമുണ്ട്",
   "destiny.letGo": "വിട്ടുകളയുക",

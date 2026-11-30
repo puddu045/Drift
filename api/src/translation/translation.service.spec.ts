@@ -3,6 +3,7 @@ import { afterEach, vi } from 'vitest';
 
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ThoughtsService } from '../thoughts/thoughts.service.js';
 import { TranslationService } from './translation.service.js';
 
 function jsonResponse(body: unknown, ok = true, status = 200) {
@@ -11,6 +12,7 @@ function jsonResponse(body: unknown, ok = true, status = 200) {
 
 describe('TranslationService', () => {
   const prisma = {
+    thought: { findUnique: vi.fn() },
     translation: { findMany: vi.fn(), createMany: vi.fn() },
     translationUsage: { findUnique: vi.fn(), upsert: vi.fn(), updateMany: vi.fn() },
     translationQuota: { findUnique: vi.fn(), count: vi.fn(), create: vi.fn() },
@@ -64,6 +66,52 @@ describe('TranslationService', () => {
     else process.env.TRANSLATION_MONTHLY_CHAR_LIMIT = originalLimit;
     if (originalDailyLimit === undefined) delete process.env.TRANSLATE_DAILY_LIMIT;
     else process.env.TRANSLATE_DAILY_LIMIT = originalDailyLimit;
+  });
+
+  describe('on-demand thought translation', () => {
+    async function translate(text: string, language: string, confirmedTarget?: string) {
+      prisma.thought.findUnique.mockResolvedValue({ id: 'thought', text, isPublic: true });
+      prisma.userPreferences.findUnique.mockResolvedValue({ preferredLanguage: language });
+      const module = await Test.createTestingModule({ providers: [
+        ThoughtsService,
+        { provide: TranslationService, useValue: service },
+        { provide: PrismaService, useValue: prisma },
+      ] }).useMocker(() => ({})).compile();
+      return module.get(ThoughtsService).translateOne('viewer', 'thought', confirmedTarget);
+    }
+
+    it.each('en es pt fr de it nl pl sv el tr ru uk he ar fa hi bn ur pa gu mr ta te kn ml th vi id ms tl ko ja zh-CN zh-TW sw'.split(' '))(
+      'skips Google and daily quota when the known source matches %s', async language => {
+        const fetchSpy = vi.fn();
+        vi.stubGlobal('fetch', fetchSpy);
+        const quota = vi.spyOn(service, 'reserveDailyQuota');
+        prisma.translation.findMany.mockResolvedValue([{ detectedSourceLanguage: language, targetLanguage: 'fr' }]);
+        expect(await translate('Original', language)).toMatchObject({ alreadyOriginal: true, translatedText: 'Original' });
+        expect(quota).not.toHaveBeenCalled();
+        expect(fetchSpy).not.toHaveBeenCalled();
+      });
+
+    it.each([['I love spending time with my family.', 'en'], ['నా కుటుంబం', 'te']])(
+      'recognizes uncached original %s before charging', async (text, language) => {
+        const fetchSpy = vi.fn();
+        vi.stubGlobal('fetch', fetchSpy);
+        const quota = vi.spyOn(service, 'reserveDailyQuota');
+        expect(await translate(text, language)).toEqual({ translatedText: text, language, alreadyOriginal: true });
+        expect(quota).not.toHaveBeenCalled();
+        expect(fetchSpy).not.toHaveBeenCalled();
+      });
+
+    it('requires confirmation for ambiguous text before spending a slot or contacting Google', async () => {
+      const fetchSpy = vi.fn().mockResolvedValue(jsonResponse({ data: { translations: [{ translatedText: 'hola' }] } }));
+      vi.stubGlobal('fetch', fetchSpy);
+      const quota = vi.spyOn(service, 'reserveDailyQuota').mockResolvedValue(true);
+      expect(await translate('hi', 'es', 'fr')).toMatchObject({ confirmTranslation: true });
+      expect(quota).not.toHaveBeenCalled();
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(await translate('hi', 'es', 'es')).toMatchObject({ translatedText: 'hola' });
+      expect(quota).toHaveBeenCalledTimes(1);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('translateBatch', () => {

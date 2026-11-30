@@ -629,6 +629,7 @@ model DestinyEmbedding {
   status String @default("pending")
   attempts Int @default(0)
   due DateTime @default(now()) @db.Timestamptz
+  stance String?
   embedding Float[] @db.Real
   @@index([status,due], map:"destiny_embedding_jobs")
   @@map("destiny_embeddings")

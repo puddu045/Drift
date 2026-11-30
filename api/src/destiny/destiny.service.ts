@@ -17,6 +17,7 @@ import {
   threshold,
 } from './embeddings.js';
 import { createHash } from 'node:crypto';
+import { oppositeStances } from './answer-context.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -369,11 +370,12 @@ export class DestinyService {
         { enabled: boolean }[]
       >`SELECT to_regprocedure('destiny_vector_score(destiny_embeddings,destiny_embeddings)') IS NOT NULL AS enabled`;
       const scores = new Map<string, number>();
-      const valid = Prisma.sql`e.status='ready' AND e.model=${embeddingModel()} AND e.version=${embeddingVersion()} AND e.digest=md5(a.text)`;
+      const valid = Prisma.sql`e.status='ready' AND e.model=${embeddingModel()} AND e.version=${embeddingVersion()} AND e.digest=md5(jsonb_build_array(${question.text}::text,a.text)::text)`;
       const sourceRows = await tx.$queryRaw<
-        { embedding: number[] }[]
-      >`SELECT e.embedding FROM destiny_embeddings e JOIN destiny_answers a ON a.id=e.answer_id WHERE e.answer_id=${own.id}::uuid AND ${valid}`;
+        { embedding: number[]; stance: string | null }[]
+      >`SELECT e.embedding,e.stance FROM destiny_embeddings e JOIN destiny_answers a ON a.id=e.answer_id WHERE e.answer_id=${own.id}::uuid AND ${valid}`;
       if (!sourceRows.length) return;
+      const ownStance = sourceRows[0].stance;
       for (let offset = 0; offset < candidates.length; offset += 64) {
         const ids = candidates
           .slice(offset, offset + 64)
@@ -381,16 +383,20 @@ export class DestinyService {
         const from = Prisma.sql`FROM destiny_embeddings e JOIN destiny_answers a ON a.id=e.answer_id WHERE e.answer_id IN (${Prisma.join(ids)}) AND ${valid}`;
         if (extension.enabled) {
           const rows = await tx.$queryRaw<
-            { id: string; score: number }[]
-          >`SELECT e.answer_id AS id,destiny_vector_score(e,(SELECT src FROM destiny_embeddings src WHERE src.answer_id=${own.id}::uuid)) AS score ${from}`;
-          rows.forEach((row) => scores.set(row.id, row.score));
+            { id: string; score: number; stance: string | null }[]
+          >`SELECT e.answer_id AS id,e.stance,destiny_vector_score(e,(SELECT src FROM destiny_embeddings src WHERE src.answer_id=${own.id}::uuid)) AS score ${from}`;
+          for (const row of rows) {
+            if (!oppositeStances(ownStance, row.stance)) scores.set(row.id, row.score);
+          }
         } else {
           const rows = await tx.$queryRaw<
-            { id: string; embedding: number[] }[]
-          >`SELECT e.answer_id AS id,e.embedding ${from}`;
-          rows.forEach((row) =>
-            scores.set(row.id, cosine(sourceRows[0].embedding, row.embedding)),
-          );
+            { id: string; embedding: number[]; stance: string | null }[]
+          >`SELECT e.answer_id AS id,e.embedding,e.stance ${from}`;
+          for (const row of rows) {
+            if (!oppositeStances(ownStance, row.stance)) {
+              scores.set(row.id, cosine(sourceRows[0].embedding, row.embedding));
+            }
+          }
         }
       }
       const minutes = settings?.minutes ?? [30, 360, 1440];
@@ -502,12 +508,12 @@ export class DestinyService {
       strangerAnswer: available ? peer.text : null,
       choseConnect: own.decision === true,
       profile:
-        connection && peer?.user.profile
+        (connection || status === 'matched') && !own.hiddenAt && peer?.user.profile
           ? {
               id: peer.userId,
               name: peer.user.profile.displayName,
               photoUrl: peer.user.profile.photoUrl,
-              conversationId: connection.conversation?.id ?? null,
+              conversationId: connection?.conversation?.id ?? null,
             }
           : null,
     };
@@ -654,7 +660,7 @@ export class DestinyService {
 
   async translate(
     userId: string,
-    input: { field: 'question' | 'own' | 'stranger'; encounterId?: string;previousQuestionId?:string },
+    input: { confirmedTarget?: string; field: 'question' | 'own' | 'stranger'; encounterId?: string;previousQuestionId?:string },
   ) {
     const language = await this.translation.getPreferredLanguage(userId);
     await this.flags.assertNotDisabled(
@@ -691,6 +697,8 @@ export class DestinyService {
             text: answer!.text,
             type: 'destiny_answer' as const,
           };
+    const original = await this.translation.checkOriginal(source.text, language, input.confirmedTarget);
+    if (original) return original;
     if (
       !(await this.translation.reserveDailyQuota(
         userId,

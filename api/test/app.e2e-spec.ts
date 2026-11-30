@@ -322,6 +322,7 @@ describe('Destiny (e2e)', () => {
   async function processEmbeddings() {
     const { SemanticJobs } = await import('../src/destiny/semantic-jobs.js');
     const jobs = app.get(SemanticJobs);
+    jobs.interpret = async (_question, text) => ({ statement: text, stance: 'other' });
     jobs.provider = { embed: async texts => texts.map(text => {
       const v = Array<number>(1024).fill(0);
       v[text.startsWith('Older answer') && !text.endsWith('0') ? 1 : 0] = 1;
@@ -331,7 +332,7 @@ describe('Destiny (e2e)', () => {
     try { await jobs.run(); } finally { delete process.env.DESTINY_SEMANTIC_MATCHING_ENABLED; }
   }
 
-  it('matches users with a shared prompt, deduplicates simultaneous answers and reveals identities only after mutual consent', async () => {
+  it('matches users with a shared prompt, deduplicates simultaneous answers and shows the matched profile and unlocks chat after mutual consent', async () => {
     const getDaily = (token: string) => request(app.getHttpServer()).get('/destiny/today').set('Authorization', `Bearer ${token}`).expect(200);
     const candidates = await Promise.all(Array.from({ length: 4 }, async () => {
       const id = randomUUID();
@@ -357,15 +358,18 @@ describe('Destiny (e2e)', () => {
     await Promise.all([submit(alice, 'Quiet mornings.'), submit(alice, 'A second attempt.'), submit(bob, 'Going for a walk.')]);
     await processEmbeddings();
     const { entry } = (await getDaily(alice)).body;
-    expect(entry).toMatchObject({ status: 'matched', profile: null, strangerAnswer: 'Going for a walk.' });
-    expect(JSON.stringify(entry)).not.toContain(ids[1]);
+    expect(entry).toMatchObject({ status: 'matched', profile: { id: ids[1], name: 'Same Destiny Name', conversationId: null }, strangerAnswer: 'Going for a walk.' });
     const url = '/destiny/encounters/' + entry.encounterId;
+    const matched = await request(app.getHttpServer()).get(url).set('Authorization', `Bearer ${alice}`).expect(200);
+    const profile = await request(app.getHttpServer()).get('/profiles/' + matched.body.profile.id + '?identity=name')
+      .set('Authorization', `Bearer ${alice}`).expect(200);
+    expect(profile.body).toMatchObject({ userId: ids[1], displayName: 'Same Destiny Name' });
     await request(app.getHttpServer()).get(url).expect(401);
     await request(app.getHttpServer()).get(url).set('Authorization', `Bearer ${outsider}`).expect(404);
     const decide = (token: string) => request(app.getHttpServer()).post(url + '/decision')
       .set('Authorization', `Bearer ${token}`).send({ connect: true }).expect(201);
-    expect((await decide(alice)).body.profile).toBeNull();
-    expect((await getDaily(bob)).body.entry).toMatchObject({ status: 'matched', choseConnect: false, profile: null });
+    expect((await decide(alice)).body.profile.conversationId).toBeNull();
+    expect((await getDaily(bob)).body.entry).toMatchObject({ status: 'matched', choseConnect: false, profile: { id: ids[0], conversationId: null } });
     const accepted = (await decide(bob)).body;
     expect(accepted.profile.id).toBe(ids[0]);
     expect((await decide(bob)).body.profile.conversationId).toBe(accepted.profile.conversationId);
@@ -394,7 +398,8 @@ describe('Destiny (e2e)', () => {
       await destiny.submit(second,today,fixture[1].text,prompt.id);
       await destiny.submit(second,today,'Duplicate');
       expect(await prisma.destinyAnswer.count({where:{userId:second}})).toBe(1);
-      jobs.provider={embed:async texts=>{
+      jobs.interpret = async (_question, text) => ({ statement: text, stance: 'other' });
+      jobs.provider ={embed:async texts=>{
         calls++;
         if(calls===1) throw new Error('429');
         return texts.map(text=>{
@@ -415,7 +420,9 @@ describe('Destiny (e2e)', () => {
       expect((await destiny.today(second)).entry?.status).toBe('waiting');
       await prisma.destinyAnswer.updateMany({where:{id:{in:ids}},data:{submittedAt:new Date(Date.now()-25*3600000)}});
       await Promise.all(ids.map(id=>destiny.matchReady(id)));
-      expect((await destiny.today(second)).entry).toMatchObject({status:'matched',strangerAnswer:fixture[0].text,profile:null});
+      expect((await destiny.today(second)).entry).toMatchObject({
+        status: 'matched', strangerAnswer: fixture[0].text, profile: { id: first, conversationId: null },
+      });
       expect(calls).toBe(2);
     } finally {
       delete process.env.DESTINY_SEMANTIC_MATCHING_ENABLED;
@@ -423,6 +430,44 @@ describe('Destiny (e2e)', () => {
       await prisma.destinyDay.deleteMany({where:{questionId:prompt.id}});
       await prisma.destinyQuestion.delete({where:{id:prompt.id}});
       await prisma.destinySettings.updateMany({where:{id:1},data:{budget:settings?.budget??100}});
+    }
+  });
+
+  it('uses the assigned question and rejects opposite or ambiguous meanings even with identical vectors', async () => {
+    const prisma = app.get((await import('../src/prisma/prisma.service.js')).PrismaService);
+    const jobs = app.get((await import('../src/destiny/semantic-jobs.js')).SemanticJobs);
+    const { utcDay, DAY_MS } = await import('../src/destiny/destiny.service.js');
+    const day = utcDay(new Date());
+    const prompt = await prisma.destinyQuestion.create({ data: { text: 'Would you return to that place?', category: 'Test' } });
+    const ids = Array.from({ length: 4 }, () => randomUUID());
+    const prev = jobs.interpret, prevProvider = jobs.provider;
+    const replies = ['ぜひ', 'Nunca', '…', 'Absolutely'];
+    try {
+      await prisma.destinyDay.create({ data: { day, questionSlot: 1001, text: prompt.text, questionId: prompt.id } });
+      for (const [index, id] of ids.entries()) {
+        await prisma.user.create({ data: { id, profile: { create: { displayName: 'Test' } } } });
+        await prisma.destinyAnswer.create({ data: { userId: id, day, questionSlot: 1001, text: replies[index], expiresAt: new Date(+day + DAY_MS) } });
+      }
+      jobs.interpret = async (question, answer) => {
+        expect(question).toBe(prompt.text);
+        return { statement: answer === '…' ? '' : answer, stance: answer === 'Nunca' ? 'no' : 'yes' };
+      };
+      jobs.provider = { embed: async texts => texts.map(() => Array<number>(1024).fill(1)) };
+      process.env.DESTINY_SEMANTIC_MATCHING_ENABLED = 'true';
+      await jobs.run();
+      const answers = await prisma.destinyAnswer.findMany({ where: { userId: { in: ids } } });
+      const encounter = (id: string) => answers.find(a => a.userId === id)!.encounterId;
+      expect(encounter(ids[0])).toBeTruthy();
+      expect(encounter(ids[3])).toBe(encounter(ids[0]));
+      expect(encounter(ids[1])).toBeNull();
+      expect(encounter(ids[2])).toBeNull();
+    } finally {
+      delete process.env.DESTINY_SEMANTIC_MATCHING_ENABLED;
+      jobs.interpret = prev;
+      jobs.provider = prevProvider;
+      await prisma.user.deleteMany({ where: { id: { in: ids } } });
+      await prisma.destinyDay.deleteMany({ where: { questionId: prompt.id } });
+      await prisma.destinyQuestion.delete({ where: { id: prompt.id } });
     }
   });
 

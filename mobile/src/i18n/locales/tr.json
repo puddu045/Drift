@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "Orijinal metin hangi dilde?",
+  "translation.otherLanguage": "Başka bir dil",
   "tabs.universe": "Evren",
   "tabs.destiny": "Kader",
   "tabs.mySpace": "Alanım",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "Onun cevabı",
   "destiny.answerPlaceholder": "Cevabını yaz…",
   "destiny.submit": "Kader karar versin ✧",
-  "destiny.answersRevealed": "Eşleştiğinizde cevaplarınız açığa çıkar.",
+  "destiny.answersRevealed": "Eşleştiğinizde birbirinizin yanıtını ve herkese açık profilini görebilirsiniz.",
   "destiny.paused": "Kader'e katılım bugün duraklatıldı.",
   "destiny.connect": "Bağlanmak isterim",
   "destiny.letGo": "Bırak gitsin",

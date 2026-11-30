@@ -1,3 +1,4 @@
+import { requestTranslation } from '@/lib/requestTranslation';
 import { setAppLanguage } from '@/i18n/localeStore';
 import { getCached, setCached } from '@/lib/prefetchCache';
 import { api } from '@/lib/api';
@@ -120,7 +121,7 @@ export type Translation = { translatedText: string; language: string };
 
 /** On-demand only — a "Translate" tap on a profile's bio, never automatic. */
 export function translateBio(userId: string) {
-  return api.post<Translation>(`/profiles/${userId}/translate-bio`);
+  return requestTranslation(`/profiles/${userId}/translate-bio`);
 }
 
 export type TranslationUsage = { used: number; limit: number };

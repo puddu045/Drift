@@ -32,6 +32,7 @@ describe('UsersService', () => {
   const translation = {
     getPreferredLanguage: vi.fn().mockResolvedValue(null),
     translateBatch: vi.fn(),
+    checkOriginal: vi.fn().mockResolvedValue(null),
     reserveDailyQuota: vi.fn().mockResolvedValue(true),
     getDailyUsage: vi.fn(),
   };

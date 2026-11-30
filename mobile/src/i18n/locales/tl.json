@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "Anong wika ang ginamit sa orihinal na teksto?",
+  "translation.otherLanguage": "Ibang wika",
   "tabs.universe": "Sansinukob",
   "tabs.destiny": "Kapalaran",
   "tabs.mySpace": "Aking sulok",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "Ang sagot nila",
   "destiny.answerPlaceholder": "Isulat ang sagot mo…",
   "destiny.submit": "Hayaan ang kapalaran ang magpasya ✧",
-  "destiny.answersRevealed": "Ipinapakita ang mga sagot ninyo kapag nai-match na kayo.",
+  "destiny.answersRevealed": "Kapag may katugma ka na, makikita ninyo ang sagot at pampublikong profile ng isa’t isa.",
   "destiny.paused": "Naka-pause ang pakikilahok sa Kapalaran ngayon.",
   "destiny.connect": "Gusto kong kumonekta",
   "destiny.letGo": "Pakawalan na",

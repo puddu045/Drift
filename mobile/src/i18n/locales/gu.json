@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "મૂળ લખાણ કઈ ભાષામાં છે?",
+  "translation.otherLanguage": "બીજી ભાષા",
   "tabs.universe": "બ્રહ્માંડ",
   "tabs.destiny": "નિયતિ",
   "tabs.mySpace": "મારી જગ્યા",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "તેમનો જવાબ",
   "destiny.answerPlaceholder": "તમારો જવાબ લખો…",
   "destiny.submit": "નિયતિને નક્કી કરવા દો ✧",
-  "destiny.answersRevealed": "મેચ થાય ત્યારે તમારા જવાબો પ્રગટ થાય છે.",
+  "destiny.answersRevealed": "મેળ થયા પછી તમે એકબીજાનો જવાબ અને જાહેર પ્રોફાઇલ જોઈ શકશો.",
   "destiny.paused": "આજે નિયતિમાં ભાગીદારી થોભાવેલી છે.",
   "destiny.connect": "હું જોડાવા માગું છું",
   "destiny.letGo": "જવા દો",

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { detectAll } from 'tinyld';
 
 import { Injectable, Logger } from '@nestjs/common';
 
@@ -38,7 +39,14 @@ function hashText(text: string): string {
 }
 
 function sameLanguage(a: string, b: string): boolean {
-  return a.trim().toLowerCase() === b.trim().toLowerCase();
+  function key(code: string) {
+    try {
+      const locale = new Intl.Locale(code.trim());
+      if (locale.language === 'zh') return locale.script ?? (locale.region ? locale.maximize().script : 'zh');
+      return locale.language === 'fil' ? 'tl' : locale.language;
+    } catch { return code.trim().toLowerCase(); }
+  }
+  return key(a) === key(b);
 }
 
 /** Strips emoji (incl. variation selectors/ZWJ joins) and whitespace; empty
@@ -101,6 +109,31 @@ export class TranslationService {
       select: { preferredLanguage: true },
     });
     return prefs?.preferredLanguage ?? null;
+  }
+
+  /** Called after content access checks and BEFORE reserving the viewer's daily slot.
+   * A statistical guess alone can skip translation, but cannot authorize spending.
+   * First-time ambiguous text needs confirmation for the current target language.
+   */
+  async checkOriginal(text: string, language: string, confirmedTarget?: string) {
+    const original = { translatedText: text, language, alreadyOriginal: true };
+    if (!needsTranslation(text) || !/\p{L}/u.test(text)) return original;
+    const rows = await this.prisma.translation.findMany({
+      where: { textHash: hashText(text) },
+      select: { targetLanguage: true, detectedSourceLanguage: true, translatedText: true },
+    });
+    if (rows.some(row =>
+      (row.detectedSourceLanguage && sameLanguage(row.detectedSourceLanguage, language)) ||
+      (sameLanguage(row.targetLanguage, language) && row.translatedText === text))) return original;
+    if (rows.some(row => row.targetLanguage === language)) return null;
+    // Generic "zh" has no writing-system information. Leave Simplified vs
+    // Traditional to the viewer unless an exact cached result resolves it.
+    if (rows.some(row => row.detectedSourceLanguage &&
+      !(row.detectedSourceLanguage === 'zh' && language.startsWith('zh')))) return null;
+    const [best] = detectAll(text);
+    if (best && best.accuracy >= 0.5 && sameLanguage(best.lang, language)) return original;
+    if (confirmedTarget === language) return null;
+    return { ...original, confirmTranslation: true };
   }
 
   /**

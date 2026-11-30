@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "W jakim języku jest oryginalny tekst?",
+  "translation.otherLanguage": "Inny język",
   "tabs.universe": "Wszechświat",
   "tabs.destiny": "Przeznaczenie",
   "tabs.mySpace": "Moja strefa",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "Jego odpowiedź",
   "destiny.answerPlaceholder": "Napisz swoją odpowiedź…",
   "destiny.submit": "Niech zdecyduje przeznaczenie ✧",
-  "destiny.answersRevealed": "Wasze odpowiedzi zostaną ujawnione, gdy zostaniecie połączeni.",
+  "destiny.answersRevealed": "Po dobraniu w parę możecie zobaczyć nawzajem swoje odpowiedzi i profile publiczne.",
   "destiny.paused": "Udział w Przeznaczeniu jest dziś wstrzymany.",
   "destiny.connect": "Chcę się połączyć",
   "destiny.letGo": "Odpuść",

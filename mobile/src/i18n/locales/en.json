@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "What language is the original text in?",
+  "translation.otherLanguage": "Another language",
   "tabs.universe": "Universe",
   "tabs.destiny": "Destiny",
   "tabs.mySpace": "My Space",
@@ -59,7 +61,7 @@
   "destiny.theirAnswer": "Their answer",
   "destiny.answerPlaceholder": "Write your answer…",
   "destiny.submit": "Let destiny decide ✧",
-  "destiny.answersRevealed": "Your answers are revealed when you are matched.",
+  "destiny.answersRevealed": "Once matched, you can see each other’s answer and public profile.",
   "destiny.paused": "Destiny participation is paused today.",
   "destiny.connect": "I'd like to connect",
   "destiny.letGo": "Let it go",

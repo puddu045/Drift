@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { OnboardingCarousel } from '@/features/auth/OnboardingCarousel';
 import { Stack } from 'expo-router';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -22,6 +22,7 @@ import { usePushRegistration } from '@/features/notifications/usePushRegistratio
 import { useRealtimeConnection } from '@/features/realtime/useRealtimeConnection';
 import { LocaleProvider, useTranslation } from '@/i18n';
 import { usePrefetchTabs } from '@/lib/usePrefetchTabs';
+import { UniverseStartupScreen } from '@/features/universe/UniverseScreen';
 import { colors, spacing } from '@/theme';
 
 function RootNavigator() {
@@ -87,20 +88,19 @@ function SignedInNavigator({ userId }: { userId: string }) {
   }, [attempt, userId]);
 
   if (status === 'ready') return <AppNavigator userId={userId} />;
+  if (status === 'checking') return <UniverseStartupScreen />;
   if (status === 'required') return <ProfileSetupScreen onComplete={appLanguage => {
     setAppLanguage(appLanguage);
     setStatus('ready');
   }} />;
   return <ScreenContainer background="profile">
     <View style={{ flex: 1, justifyContent: 'center', padding: spacing.lg, gap: spacing.md }}>
-      {status === 'checking' ? <ActivityIndicator accessibilityLabel={t('profile.loading')} color={colors.textPrimary} /> : <>
         <Text accessibilityRole="alert">{t('profile.couldNotLoad')}</Text>
         <Button label={t('profile.retry')} variant="brand" onPress={() => {
           setStatus('checking');
           setAttempt(value => value + 1);
         }} />
         <Button label={t('profile.signOut')} variant="ghost" onPress={() => void supabase.auth.signOut()} />
-      </>}
     </View>
   </ScreenContainer>;
 }

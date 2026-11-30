@@ -189,7 +189,7 @@ export class UsersService {
   }
 
   /** On-demand translation for a profile's bio — the "Translate" button on it. */
-  async translateBio(viewerId: string, userId: string) {
+  async translateBio(viewerId: string, userId: string, confirmedTarget?: string) {
     if (await this.blocks.isBlockedEitherWay(viewerId, userId)) {
       throw new ForbiddenException('Not available');
     }
@@ -203,6 +203,8 @@ export class UsersService {
       throw new BadRequestException('Set a preferred language in your profile before translating.');
     }
 
+    const original = await this.translation.checkOriginal(profile.bio, preferredLanguage, confirmedTarget);
+    if (original) return original;
     if (!(await this.translation.reserveDailyQuota(viewerId, 'profile_bio', userId))) {
       throw new ForbiddenException(`You can translate up to ${dailyTranslateLimit()} items per day. Try again tomorrow.`);
     }

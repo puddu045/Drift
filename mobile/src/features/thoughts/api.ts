@@ -1,3 +1,4 @@
+import { requestTranslation } from '@/lib/requestTranslation';
 import { api } from '@/lib/api';
 import { MoodId } from '@/theme';
 
@@ -79,9 +80,9 @@ export type Translation = { translatedText: string; language: string };
 
 /** On-demand only — never called automatically, just from a "Translate" tap. */
 export function translateThought(thoughtId: string) {
-  return api.post<Translation>(`/thoughts/${thoughtId}/translate`);
+  return requestTranslation(`/thoughts/${thoughtId}/translate`);
 }
 
 export function translateReply(thoughtId: string, replyId: string) {
-  return api.post<Translation>(`/thoughts/${thoughtId}/replies/${replyId}/translate`);
+  return requestTranslation(`/thoughts/${thoughtId}/replies/${replyId}/translate`);
 }

@@ -47,8 +47,7 @@ export class MessagesController {
   translateMessage(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', { schema: idParamSchema }) id: string,
-    @Param('messageId', { schema: idParamSchema }) messageId: string,
-  ) {
-    return this.messages.translateMessage(user.id, id, messageId);
+    @Param('messageId', { schema: idParamSchema }) messageId: string, @Query('confirmedTarget') confirmedTarget?: string) {
+    return this.messages.translateMessage(user.id, id, messageId, confirmedTarget);
   }
 }

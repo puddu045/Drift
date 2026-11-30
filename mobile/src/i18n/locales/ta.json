@@ -1,4 +1,6 @@
 {
+  "translation.originalLanguage": "மூல உரை எந்த மொழியில் உள்ளது?",
+  "translation.otherLanguage": "வேறொரு மொழி",
   "tabs.universe": "பிரபஞ்சம்",
   "tabs.destiny": "விதி",
   "tabs.mySpace": "என் இடம்",
@@ -55,7 +57,7 @@
   "destiny.theirAnswer": "அவர்களின் பதில்",
   "destiny.answerPlaceholder": "உங்கள் பதிலை எழுதுங்கள்…",
   "destiny.submit": "விதி முடிவு செய்யட்டும் ✧",
-  "destiny.answersRevealed": "நீங்கள் பொருத்தப்படும்போது உங்கள் பதில்கள் வெளிப்படுத்தப்படும்.",
+  "destiny.answersRevealed": "பொருத்தம் கிடைத்ததும், ஒருவரின் பதிலையும் பொதுச் சுயவிவரத்தையும் மற்றவர் பார்க்கலாம்.",
   "destiny.paused": "இன்று விதியில் பங்கேற்பு இடைநிறுத்தப்பட்டுள்ளது.",
   "destiny.connect": "நான் இணைய விரும்புகிறேன்",
   "destiny.letGo": "விட்டுவிடு",

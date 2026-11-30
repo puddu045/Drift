@@ -108,8 +108,7 @@ export class UsersController {
   @HttpCode(200)
   async translateBio(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('userId', { schema: userIdParamSchema }) userId: string,
-  ) {
-    return this.users.translateBio(user.id, userId);
+    @Param('userId', { schema: userIdParamSchema }) userId: string, @Query('confirmedTarget') confirmedTarget?: string) {
+    return this.users.translateBio(user.id, userId, confirmedTarget);
   }
 }

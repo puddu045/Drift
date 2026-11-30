@@ -1,3 +1,4 @@
+import { requestTranslation } from '@/lib/requestTranslation';
 import { api } from '@/lib/api';
 
 export type ReplyToPreview = { id: string; senderId: string; text: string | null };
@@ -43,5 +44,5 @@ export type Translation = { translatedText: string; language: string };
 
 /** On-demand only — never called automatically, just from a "Translate" tap. */
 export function translateMessage(conversationId: string, messageId: string) {
-  return api.post<Translation>(`/conversations/${conversationId}/messages/${messageId}/translate`);
+  return requestTranslation(`/conversations/${conversationId}/messages/${messageId}/translate`);
 }
