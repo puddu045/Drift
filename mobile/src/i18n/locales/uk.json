@@ -1,4 +1,11 @@
 {
+  "connections.requestSent": "Запит надіслано",
+  "connections.acceptConnection": "Прийняти запит",
+  "connections.confirmTitle": "Надіслати запит на спілкування?",
+  "connections.confirmBody": "Після надсилання ця людина побачить ваше ім’я та фото профілю.",
+  "connections.sendRequest": "Надіслати запит",
+  "destiny.feelingIntro": "Розкажіть, що ви відчуваєте. Ми пошукаємо у світі людину, яка відчуває те саме.",
+  "destiny.questionIntro": "Дайте відповідь на запитання дня. Ми пошукаємо людину, чия відповідь близька до вашого погляду.",
   "destiny.shareFeeling": "Поділитися почуттям",
   "destiny.feelingPrompt": "Що ви зараз відчуваєте?",
   "destiny.namedMatch": "Вітаємо! Ваша пара — {name}.",

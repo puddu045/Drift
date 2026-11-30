@@ -1,4 +1,11 @@
 {
+  "connections.requestSent": "Naipadala na",
+  "connections.acceptConnection": "Tanggapin ang kahilingan",
+  "connections.confirmTitle": "Ipadala ang kahilingang kumonekta?",
+  "connections.confirmBody": "Makikita ng taong ito ang pangalan at larawan sa profile mo kapag ipinadala mo ang kahilingan.",
+  "connections.sendRequest": "Ipadala",
+  "destiny.feelingIntro": "Ibahagi ang nararamdaman mo. Maghahanap kami ng taong kapareho mo ng nararamdaman saanman sa mundo.",
+  "destiny.questionIntro": "Sagutin ang tanong ngayong araw. Maghahanap kami ng taong may sagot na katulad ng pananaw mo.",
   "destiny.shareFeeling": "Magbahagi ng damdamin",
   "destiny.feelingPrompt": "Ano ang nararamdaman mo ngayon?",
   "destiny.namedMatch": "Binabati kita! Nakapareha mo si {name}.",

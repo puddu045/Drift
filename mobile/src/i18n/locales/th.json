@@ -1,4 +1,11 @@
 {
+  "connections.requestSent": "ส่งคำขอแล้ว",
+  "connections.acceptConnection": "ยอมรับคำขอ",
+  "connections.confirmTitle": "ส่งคำขอเชื่อมต่อไหม",
+  "connections.confirmBody": "เมื่อส่งคำขอ บุคคลนี้จะเห็นชื่อและรูปโปรไฟล์ของคุณ",
+  "connections.sendRequest": "ส่งคำขอ",
+  "destiny.feelingIntro": "เล่าความรู้สึกของคุณ เราจะมองหาใครสักคนบนโลกที่กำลังรู้สึกเหมือนกัน",
+  "destiny.questionIntro": "ตอบคำถามประจำวัน แล้วเราจะมองหาคนที่คำตอบสะท้อนมุมมองคล้ายกับคุณ",
   "destiny.shareFeeling": "แบ่งปันความรู้สึก",
   "destiny.feelingPrompt": "ตอนนี้คุณรู้สึกอย่างไรบ้าง",
   "destiny.namedMatch": "ยินดีด้วย! คุณจับคู่กับ {name} แล้ว",

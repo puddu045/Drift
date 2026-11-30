@@ -1,4 +1,11 @@
 {
+  "connections.requestSent": "已送出邀請",
+  "connections.acceptConnection": "接受邀請",
+  "connections.confirmTitle": "要送出連結邀請嗎？",
+  "connections.confirmBody": "送出後，對方將看見你的名字和大頭貼。",
+  "connections.sendRequest": "送出邀請",
+  "destiny.feelingIntro": "說說你此刻的心情。我們會在世界各地尋找和你有相似感受的人。",
+  "destiny.questionIntro": "回答今天的問題。我們會從回答中尋找和你想法相近的人。",
   "destiny.shareFeeling": "分享心情",
   "destiny.feelingPrompt": "你現在心情如何？",
   "destiny.namedMatch": "恭喜！你與{name}配對成功。",

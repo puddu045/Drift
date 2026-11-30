@@ -1,4 +1,11 @@
 {
+  "connections.requestSent": "Wysłano zaproszenie",
+  "connections.acceptConnection": "Przyjmij zaproszenie",
+  "connections.confirmTitle": "Wysłać zaproszenie do kontaktu?",
+  "connections.confirmBody": "Po wysłaniu zaproszenia ta osoba zobaczy Twoje imię i zdjęcie profilowe.",
+  "connections.sendRequest": "Wyślij zaproszenie",
+  "destiny.feelingIntro": "Podziel się tym, co czujesz. Poszukamy na świecie kogoś, kto czuje podobnie.",
+  "destiny.questionIntro": "Odpowiedz na dzisiejsze pytanie. Poszukamy osoby, której odpowiedź jest bliska temu, co myślisz.",
   "destiny.shareFeeling": "Podziel się uczuciem",
   "destiny.feelingPrompt": "Jak się teraz czujesz?",
   "destiny.namedMatch": "Gratulacje! Masz dopasowanie z osobą o imieniu {name}.",

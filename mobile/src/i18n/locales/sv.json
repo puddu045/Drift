@@ -1,4 +1,11 @@
 {
+  "connections.requestSent": "Förfrågan skickad",
+  "connections.acceptConnection": "Godkänn kontakt",
+  "connections.confirmTitle": "Skicka kontaktförfrågan?",
+  "connections.confirmBody": "Personen ser ditt namn och din profilbild när du skickar förfrågan.",
+  "connections.sendRequest": "Skicka förfrågan",
+  "destiny.feelingIntro": "Berätta hur du känner dig. Vi letar efter någon i världen som känner likadant.",
+  "destiny.questionIntro": "Svara på dagens fråga. Vi letar efter någon vars svar speglar ditt sätt att tänka.",
   "destiny.shareFeeling": "Dela en känsla",
   "destiny.feelingPrompt": "Hur känner du dig just nu?",
   "destiny.namedMatch": "Grattis! Du matchade med {name}.",

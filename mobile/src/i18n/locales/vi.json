@@ -1,4 +1,11 @@
 {
+  "connections.requestSent": "Đã gửi yêu cầu",
+  "connections.acceptConnection": "Chấp nhận kết nối",
+  "connections.confirmTitle": "Gửi yêu cầu kết nối?",
+  "connections.confirmBody": "Người này sẽ thấy tên và ảnh đại diện của bạn khi bạn gửi yêu cầu.",
+  "connections.sendRequest": "Gửi yêu cầu",
+  "destiny.feelingIntro": "Hãy chia sẻ cảm xúc của bạn. Chúng tôi sẽ tìm một người trên thế giới cũng đang cảm thấy như vậy.",
+  "destiny.questionIntro": "Hãy trả lời câu hỏi hôm nay. Chúng tôi sẽ tìm một người có câu trả lời thể hiện cách nghĩ gần với bạn.",
   "destiny.shareFeeling": "Chia sẻ cảm xúc",
   "destiny.feelingPrompt": "Lúc này bạn cảm thấy thế nào?",
   "destiny.namedMatch": "Chúc mừng! Bạn đã được ghép đôi với {name}.",

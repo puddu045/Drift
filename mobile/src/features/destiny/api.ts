@@ -12,6 +12,7 @@ export type Encounter = {
   encounterId: string | null;
   strangerAnswer: string | null;
   choseConnect: boolean;
+  receivedRequest?: boolean;
   profile: { id: string; name: string; photoUrl: string | null; conversationId: string | null } | null;
 };
 export type DailyDestiny = {

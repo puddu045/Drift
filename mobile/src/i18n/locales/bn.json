@@ -1,4 +1,11 @@
 {
+  "connections.requestSent": "অনুরোধ পাঠানো হয়েছে",
+  "connections.acceptConnection": "অনুরোধ গ্রহণ করুন",
+  "connections.confirmTitle": "সংযোগের অনুরোধ পাঠাবেন?",
+  "connections.confirmBody": "অনুরোধ পাঠালে এই ব্যক্তি আপনার নাম ও প্রোফাইল ছবি দেখতে পাবেন।",
+  "connections.sendRequest": "অনুরোধ পাঠান",
+  "destiny.feelingIntro": "আপনার কেমন লাগছে জানান। পৃথিবীর কোথাও একই রকম অনুভব করছেন এমন কাউকে আমরা খুঁজব।",
+  "destiny.questionIntro": "আজকের প্রশ্নের উত্তর দিন। আমরা এমন কাউকে খুঁজব যাঁর উত্তরে আপনার মতো ভাবনা ফুটে ওঠে।",
   "destiny.shareFeeling": "অনুভূতি জানান",
   "destiny.feelingPrompt": "এই মুহূর্তে আপনার কেমন লাগছে?",
   "destiny.namedMatch": "অভিনন্দন! {name}-এর সঙ্গে আপনার মিল হয়েছে।",

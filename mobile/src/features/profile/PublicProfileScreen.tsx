@@ -10,14 +10,12 @@ import { LanguagePickerModal } from '@/components/LanguagePickerModal';
 import { MoodTag } from '@/components/MoodTag';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { useSession } from '@/features/auth/SessionProvider';
-import { sendConnectionRequest } from '@/features/connections/api';
-import { confirmIdentityReveal } from '@/features/connections/confirmIdentityReveal';
+import { ConnectButton } from '@/features/connections/ConnectButton';
 import { muteUser } from '@/features/mutes/api';
 import { reportTarget } from '@/features/thoughts/api';
 import { REPORT_REASONS } from '@/features/thoughts/reportReasons';
 import { ThoughtDetailOverlay } from '@/features/universe/ThoughtDetailOverlay';
 import { useTranslation } from '@/i18n';
-import { ApiError } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { useTranslatable } from '@/lib/useTranslatable';
 import { colors, radius, spacing, typography } from '@/theme';
@@ -79,17 +77,6 @@ export function PublicProfileScreen({ userId }: Props) {
     return () => { active = false; };
   }, [userId, viewerId, attempt]);
 
-  const onConnect = async () => {
-    if (!session) return;
-    const proceed = await confirmIdentityReveal(session.user.id);
-    if (!proceed) return;
-    try {
-      await sendConnectionRequest(userId);
-      setActionMessage(t('publicProfile.connectionRequestSent'));
-    } catch (err) {
-      setActionMessage(err instanceof ApiError ? err.message : t('publicProfile.couldNotSendRequest'));
-    }
-  };
 
   const onReport = async (reason: string) => {
     setReporting(false);
@@ -193,7 +180,7 @@ export function PublicProfileScreen({ userId }: Props) {
                 </View>
               ) : (
                 <View style={styles.actions}>
-                  <Button variant="brand" label={t('publicProfile.connect')} onPress={onConnect} style={styles.actionButton} />
+                  <ConnectButton key={userId} recipientId={userId} viewerId={session?.user.id} onMessage={setActionMessage} style={styles.actionButton} />
                   <Button label={t('publicProfile.mute')} variant="secondary" onPress={onMute} style={styles.actionButton} />
                   <Button
                     label={t('publicProfile.report')}

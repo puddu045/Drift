@@ -149,6 +149,7 @@ export class NotificationsService {
     const fallback = { title: 'Unwritten', body: PUSH_BODY[type] };
 
     if (type === 'destiny_ready') {
+      if (data.event === 'requested') return { ...fallback, body: 'Your Destiny match would like to connect.' };
       if (data.event === 'matched') return { ...fallback, body: 'Two paths have crossed in Destiny.' };
       if (data.event === 'connected') return { ...fallback, body: 'You both chose to connect in Destiny.' };
     }

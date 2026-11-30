@@ -28,6 +28,10 @@ export function listIncomingRequests() {
   return api.get<ConnectionRequest[]>('/connection-requests/incoming');
 }
 
+export function listOutgoingRequests() {
+  return api.get<Pick<ConnectionRequest, 'recipientId'>[]>('/connection-requests/outgoing');
+}
+
 export function acceptRequest(requestId: string) {
   return api.post<Connection>(`/connection-requests/${requestId}/accept`);
 }

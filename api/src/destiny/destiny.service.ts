@@ -538,6 +538,7 @@ export class DestinyService {
       encounterId: encounter?.id ?? null,
       strangerAnswer: available ? peer.text : null,
       choseConnect: own.decision === true,
+      receivedRequest: status === 'matched' && !own.hiddenAt && peer?.decision === true,
       profile:
         (connection || status === 'matched') && !own.hiddenAt && peer?.user.profile
           ? {
@@ -659,6 +660,8 @@ export class DestinyService {
           data: { closedAt: new Date(), connectionId: connection.id },
         });
         await this.event(tx, encounterId, users, 'connected');
+      } else {
+        await this.event(tx, encounterId, [peer.userId], 'requested');
       }
       return own.id;
     });

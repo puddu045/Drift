@@ -1,4 +1,11 @@
 {
+  "connections.requestSent": "Το αίτημα στάλθηκε",
+  "connections.acceptConnection": "Αποδοχή σύνδεσης",
+  "connections.confirmTitle": "Αποστολή αιτήματος σύνδεσης;",
+  "connections.confirmBody": "Όταν στείλεις το αίτημα, το άτομο αυτό θα δει το όνομα και τη φωτογραφία προφίλ σου.",
+  "connections.sendRequest": "Αποστολή",
+  "destiny.feelingIntro": "Μοιράσου πώς νιώθεις. Θα αναζητήσουμε κάποιον στον κόσμο που νιώθει όπως εσύ.",
+  "destiny.questionIntro": "Απάντησε στη σημερινή ερώτηση. Θα αναζητήσουμε κάποιον που η απάντησή του εκφράζει παρόμοιες σκέψεις.",
   "destiny.shareFeeling": "Μοιράσου ένα συναίσθημα",
   "destiny.feelingPrompt": "Πώς νιώθεις αυτή τη στιγμή;",
   "destiny.namedMatch": "Συγχαρητήρια! Βρέθηκε ταίρι για σένα: {name}.",

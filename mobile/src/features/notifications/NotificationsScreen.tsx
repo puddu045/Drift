@@ -42,6 +42,7 @@ function labelFor(item: Notification): string {
     return "You have a new connection request";
   if (item.type === "connection_accepted")
     return "Your connection request was accepted";
+  if (item.payload.event === "requested") return "Your Destiny match would like to connect";
   if (item.payload.event === "matched") return "Two paths have crossed in Destiny";
   if (item.payload.event === "connected") return "You both chose to connect in Destiny";
   return "Your daily Destiny question is ready";

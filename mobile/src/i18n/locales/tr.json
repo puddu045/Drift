@@ -1,4 +1,11 @@
 {
+  "connections.requestSent": "İstek gönderildi",
+  "connections.acceptConnection": "Bağlantıyı kabul et",
+  "connections.confirmTitle": "Bağlantı isteği gönderilsin mi?",
+  "connections.confirmBody": "İsteği gönderdiğinde bu kişi adını ve profil fotoğrafını görecek.",
+  "connections.sendRequest": "İsteği gönder",
+  "destiny.feelingIntro": "Nasıl hissettiğini paylaş. Dünyada senin gibi hisseden birini arayacağız.",
+  "destiny.questionIntro": "Günün sorusunu yanıtla. Yanıtı senin bakış açını yansıtan birini arayacağız.",
   "destiny.shareFeeling": "Bir duygu paylaş",
   "destiny.feelingPrompt": "Şu anda nasıl hissediyorsun?",
   "destiny.namedMatch": "Tebrikler! {name} ile eşleştin.",

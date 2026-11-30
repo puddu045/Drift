@@ -1,4 +1,11 @@
 {
+  "connections.requestSent": "요청 보냄",
+  "connections.acceptConnection": "연결 수락",
+  "connections.confirmTitle": "연결 요청을 보낼까요?",
+  "connections.confirmBody": "요청을 보내면 상대방에게 내 이름과 프로필 사진이 표시됩니다.",
+  "connections.sendRequest": "요청 보내기",
+  "destiny.feelingIntro": "지금 기분을 나눠 보세요. 전 세계에서 비슷한 감정을 느끼는 사람을 찾아볼게요.",
+  "destiny.questionIntro": "오늘의 질문에 답해 보세요. 답변에 당신과 비슷한 생각이 담긴 사람을 찾아볼게요.",
   "destiny.shareFeeling": "감정 나누기",
   "destiny.feelingPrompt": "지금 어떤 기분인가요?",
   "destiny.namedMatch": "축하해요! {name}님과 매칭되었어요.",

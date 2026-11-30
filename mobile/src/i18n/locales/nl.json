@@ -1,4 +1,11 @@
 {
+  "connections.requestSent": "Verzoek verstuurd",
+  "connections.acceptConnection": "Verzoek accepteren",
+  "connections.confirmTitle": "Contactverzoek versturen?",
+  "connections.confirmBody": "Deze persoon ziet je naam en profielfoto wanneer je het verzoek verstuurt.",
+  "connections.sendRequest": "Verzoek versturen",
+  "destiny.feelingIntro": "Vertel hoe je je voelt. We zoeken wereldwijd naar iemand die zich ook zo voelt.",
+  "destiny.questionIntro": "Beantwoord de vraag van vandaag. We zoeken iemand die er in het antwoord net zo over denkt als jij.",
   "destiny.shareFeeling": "Deel een gevoel",
   "destiny.feelingPrompt": "Hoe voel je je op dit moment?",
   "destiny.namedMatch": "Gefeliciteerd! Je hebt een match met {name}.",

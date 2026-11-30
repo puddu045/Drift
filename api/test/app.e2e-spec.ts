@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { vi } from 'vitest';
 import { createHmac, randomUUID } from 'node:crypto';
 
 import { INestApplication } from '@nestjs/common';
@@ -421,7 +422,13 @@ describe('Destiny (e2e)', () => {
     const decide = (token: string) => request(app.getHttpServer()).post(url + '/decision')
       .set('Authorization', `Bearer ${token}`).send({ connect: true }).expect(201);
     expect((await decide(alice)).body.profile.conversationId).toBeNull();
-    expect((await getDaily(bob)).body.entry).toMatchObject({ status: 'matched', choseConnect: false, profile: { id: ids[0], conversationId: null } });
+    expect((await decide(alice)).body.receivedRequest).toBe(false);
+    await vi.waitFor(async () => {
+      const { body } = await request(app.getHttpServer()).get('/notifications').set('Authorization', 'Bearer ' + bob).expect(200);
+      expect(body.filter((n: { payload: { event?: string; encounterId?: string } }) =>
+        n.payload?.event === 'requested' && n.payload.encounterId === entry.encounterId)).toHaveLength(1);
+    }, { timeout: 5000 });
+    expect((await getDaily(bob)).body.entry).toMatchObject({ status: 'matched', choseConnect: false, receivedRequest: true, profile: { id: ids[0], conversationId: null } });
     const accepted = (await decide(bob)).body;
     expect(accepted.profile.id).toBe(ids[0]);
     expect((await decide(bob)).body.profile.conversationId).toBe(accepted.profile.conversationId);

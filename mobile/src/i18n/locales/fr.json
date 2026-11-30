@@ -1,4 +1,11 @@
 {
+  "connections.requestSent": "Demande envoyée",
+  "connections.acceptConnection": "Accepter la demande",
+  "connections.confirmTitle": "Envoyer une demande de contact ?",
+  "connections.confirmBody": "Cette personne verra ton nom et ta photo de profil si tu envoies la demande.",
+  "connections.sendRequest": "Envoyer la demande",
+  "destiny.feelingIntro": "Dis ce que tu ressens. Nous chercherons quelqu’un dans le monde qui ressent la même chose.",
+  "destiny.questionIntro": "Réponds à la question du jour. Nous chercherons quelqu’un dont la réponse rejoint ta façon de penser.",
   "destiny.shareFeeling": "Partager une émotion",
   "destiny.feelingPrompt": "Comment te sens-tu en ce moment ?",
   "destiny.namedMatch": "Félicitations ! Tes mots ont fait écho à ceux de {name}.",

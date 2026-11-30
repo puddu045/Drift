@@ -1,4 +1,11 @@
 {
+  "connections.requestSent": "Permintaan dihantar",
+  "connections.acceptConnection": "Terima permintaan",
+  "connections.confirmTitle": "Hantar permintaan untuk berhubung?",
+  "connections.confirmBody": "Orang ini akan melihat nama dan gambar profil anda apabila anda menghantar permintaan.",
+  "connections.sendRequest": "Hantar permintaan",
+  "destiny.feelingIntro": "Kongsikan perasaan anda. Kami akan mencari seseorang di dunia yang turut berasa begitu.",
+  "destiny.questionIntro": "Jawab soalan hari ini. Kami akan mencari seseorang yang jawapannya mencerminkan cara anda berfikir.",
   "destiny.shareFeeling": "Kongsi perasaan",
   "destiny.feelingPrompt": "Apakah perasaan anda sekarang?",
   "destiny.namedMatch": "Tahniah! Anda dipadankan dengan {name}.",

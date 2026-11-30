@@ -1,4 +1,11 @@
 {
+  "connections.requestSent": "વિનંતી મોકલાઈ",
+  "connections.acceptConnection": "વિનંતી સ્વીકારો",
+  "connections.confirmTitle": "જોડાવાની વિનંતી મોકલવી છે?",
+  "connections.confirmBody": "વિનંતી મોકલશો ત્યારે આ વ્યક્તિ તમારું નામ અને પ્રોફાઇલ ફોટો જોઈ શકશે.",
+  "connections.sendRequest": "વિનંતી મોકલો",
+  "destiny.feelingIntro": "તમને કેવું લાગે છે તે જણાવો. દુનિયામાં તમારા જેવું જ અનુભવતી કોઈ વ્યક્તિને અમે શોધીશું.",
+  "destiny.questionIntro": "આજના પ્રશ્નનો જવાબ આપો. જેના જવાબમાં તમારા જેવા વિચારો ઝલકે એવી વ્યક્તિને અમે શોધીશું.",
   "destiny.shareFeeling": "લાગણી વ્યક્ત કરો",
   "destiny.feelingPrompt": "અત્યારે તમને કેવું લાગે છે?",
   "destiny.namedMatch": "અભિનંદન! તમારો મેળ {name} સાથે થયો છે.",

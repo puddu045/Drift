@@ -1,4 +1,11 @@
 {
+  "connections.requestSent": "विनंती पाठवली",
+  "connections.acceptConnection": "विनंती स्वीकारा",
+  "connections.confirmTitle": "जोडण्याची विनंती पाठवायची का?",
+  "connections.confirmBody": "विनंती पाठवल्यावर या व्यक्तीला तुमचे नाव आणि प्रोफाइल फोटो दिसेल.",
+  "connections.sendRequest": "विनंती पाठवा",
+  "destiny.feelingIntro": "तुम्हाला कसं वाटतंय ते सांगा. जगात कुठेतरी तुमच्यासारखंच वाटणारी व्यक्ती आम्ही शोधू.",
+  "destiny.questionIntro": "आजच्या प्रश्नाचं उत्तर द्या. जिच्या उत्तरात तुमच्यासारखे विचार दिसतात अशी व्यक्ती आम्ही शोधू.",
   "destiny.shareFeeling": "भावना व्यक्त करा",
   "destiny.feelingPrompt": "आत्ता तुम्हाला कसं वाटतंय?",
   "destiny.namedMatch": "अभिनंदन! तुमची जोडी {name} यांच्याशी जुळली आहे.",

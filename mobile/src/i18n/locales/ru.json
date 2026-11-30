@@ -1,4 +1,11 @@
 {
+  "connections.requestSent": "Запрос отправлен",
+  "connections.acceptConnection": "Принять запрос",
+  "connections.confirmTitle": "Отправить запрос на общение?",
+  "connections.confirmBody": "После отправки этот человек увидит ваше имя и фото профиля.",
+  "connections.sendRequest": "Отправить запрос",
+  "destiny.feelingIntro": "Расскажите, что вы чувствуете. Мы поищем в мире человека, которому знакомо это чувство.",
+  "destiny.questionIntro": "Ответьте на вопрос дня. Мы поищем человека, чей ответ близок вашему взгляду на вещи.",
   "destiny.shareFeeling": "Поделиться чувством",
   "destiny.feelingPrompt": "Что вы сейчас чувствуете?",
   "destiny.namedMatch": "Поздравляем! Ваша пара — {name}.",

@@ -12,8 +12,7 @@ import { LanguagePickerModal } from '@/components/LanguagePickerModal';
 import { MoodTag } from '@/components/MoodTag';
 import { useSession } from '@/features/auth/SessionProvider';
 import { blockUser } from '@/features/blocks/api';
-import { sendConnectionRequest } from '@/features/connections/api';
-import { confirmIdentityReveal } from '@/features/connections/confirmIdentityReveal';
+import { ConnectButton } from '@/features/connections/ConnectButton';
 import { muteUser } from '@/features/mutes/api';
 import {
   deleteThought,
@@ -29,7 +28,6 @@ import {
 } from '@/features/thoughts/api';
 import { REPORT_REASONS } from '@/features/thoughts/reportReasons';
 import { useTranslation } from '@/i18n';
-import { ApiError } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { useTranslatable } from '@/lib/useTranslatable';
 import { colors, radius, spacing, typography } from '@/theme';
@@ -147,21 +145,6 @@ export function ThoughtDetailOverlay({
     onDeleted();
   };
 
-  const onConnect = async () => {
-    if (!detail?.authorId) {
-      setActionMessage(t('thought.anonymousAuthor'));
-      return;
-    }
-    if (!session) return;
-    const proceed = await confirmIdentityReveal(session.user.id);
-    if (!proceed) return;
-    try {
-      await sendConnectionRequest(detail.authorId);
-      setActionMessage(t('publicProfile.connectionRequestSent'));
-    } catch (err) {
-      setActionMessage(err instanceof ApiError ? err.message : t('publicProfile.couldNotSendRequest'));
-    }
-  };
 
   const onBlock = async () => {
     if (!detail?.authorId) {
@@ -314,7 +297,7 @@ export function ThoughtDetailOverlay({
                 <Button label={t('thought.delete')} variant="destructive" onPress={onDelete} style={styles.actionButton} />
               ) : (
                 <>
-                  <Button variant="brand" label={t('thought.connect')} onPress={onConnect} style={styles.actionButton} />
+                  <ConnectButton key={detail?.authorId} recipientId={detail?.authorId} viewerId={session?.user.id} onMessage={setActionMessage} style={styles.actionButton} />
                   <Button label={t('thought.mute')} variant="secondary" onPress={onMute} style={styles.actionButton} />
                   <Button label={t('thought.block')} variant="secondary" onPress={onBlock} style={styles.actionButton} />
                 </>

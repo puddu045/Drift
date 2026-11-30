@@ -70,7 +70,8 @@ export function DestinyScreen() {
   const [fonts] = useFonts({ PlayfairDisplay_400Regular_Italic });
   const [today, setToday] = useState(() => userId ? cachedDestiny(userId) : undefined);
   const [input, setInput] = useState('');
-  const [feeling, setFeeling] = useState(false);
+  const [prefersFeeling, setFeeling] = useState(true);
+  const feeling = prefersFeeling && (!today || today.supportsFeelings === true);
   const [feelingDraft, setFeelingDraft] = useState('');
   const draft = feeling ? feelingDraft : input;
   const [error, setError] = useState('');
@@ -96,7 +97,7 @@ export function DestinyScreen() {
       setPreviousQuestion(undefined);
       setShowEarlier(false);
       setInput('');
-      setFeeling(false);
+      setFeeling(true);
       setFeelingDraft('');
       formDay.current = value.day;
     }
@@ -264,8 +265,10 @@ export function DestinyScreen() {
           {!browsing && <Stars size={Math.round(25 + 6 * room)} />}
           <Text style={[styles.title, quote, { fontSize: Math.round(23 + 3 * room) }]}>{browsing ? t('destiny.historyTitle')
             : t((entry ? entry.mode === 'feeling' : feeling) ? 'destiny.title' : 'destiny.heroTitle')}</Text>
-          {!browsing && !selected && !entry?.profile && <Text style={[styles.heading, { lineHeight: Math.round(21 + 3 * room) }]}>{t('destiny.tagline')}</Text>}
-          {!browsing && !selected && !entry?.profile && <Text style={styles.muted}>{t('destiny.taglineSub')}</Text>}
+          {!browsing && !selected && !entry?.profile && <Text style={[styles.heading, { lineHeight: Math.round(21 + 3 * room) }]}>
+            {t(entry ? 'destiny.tagline' : feeling ? 'destiny.feelingIntro' : 'destiny.questionIntro')}
+          </Text>}
+          {!browsing && !selected && !!entry && !entry.profile && <Text style={styles.muted}>{t('destiny.taglineSub')}</Text>}
           {!!error && <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
           {browsing && <>
             {today && <View style={styles.profile}>
@@ -290,7 +293,7 @@ export function DestinyScreen() {
           {!browsing && !entry && !today && !!error && <Button label={t('destiny.tryAgain')} variant="secondary" onPress={() => refresh(true)} />}
           {!browsing && !entry && today && <>
             {today.supportsFeelings && today.acceptingAnswers && <View style={styles.actions}>
-              {[false, true].map(value => <Pressable key={String(value)} accessibilityRole="button" disabled={busy}
+              {[true, false].map(value => <Pressable key={String(value)} accessibilityRole="button" disabled={busy}
                 accessibilityState={{ selected: value === feeling }} onPress={() => setFeeling(value)}
                 style={[styles.modeButton, value === feeling && styles.modeSelected]}>
                 <Text style={styles.muted}>{value ? t('destiny.shareFeeling') : t('destiny.todaysQuestion')}</Text>
@@ -303,7 +306,7 @@ export function DestinyScreen() {
               {today.acceptingAnswers && <>
                 <TextInput ref={answerInput} value={draft} onChangeText={feeling ? setFeelingDraft : setInput} multiline maxLength={250}
                   style={[styles.input, { height: Math.round(68 + 28 * room) }]}
-                  accessibilityLabel={t('destiny.yourAnswer')} placeholder={t('destiny.answerPlaceholder')} placeholderTextColor="#E4DDED" />
+                  accessibilityLabel={t(feeling ? 'destiny.feelingPrompt' : 'destiny.yourAnswer')} placeholder={t(feeling ? 'compose.placeholder' : 'destiny.answerPlaceholder')} placeholderTextColor="#E4DDED" />
                 <Text style={styles.counter}>{draft.length} / 250</Text>
               </>}
             </View>
@@ -353,9 +356,11 @@ export function DestinyScreen() {
               pathname: '/(tabs)/connections/[conversationId]', params: { conversationId: entry.profile!.conversationId! },
             })} />}
             {entry.status === 'matched' && !!entry.encounterId && <>
-              {entry.choseConnect ? <Text style={styles.muted}>{t('destiny.choicePrivate')}</Text> :
+              {entry.choseConnect ? <Text style={styles.muted}>{t('connections.requestSent')}</Text> :
                 <View style={styles.actions}>
-                  {[true, false].map(connect => <Button key={String(connect)} label={connect ? t('destiny.connect') : t('destiny.letGo')}
+                  {[true, false].map(connect => <Button key={String(connect)} label={connect
+                    ? t(entry.receivedRequest ? 'connections.acceptConnection' : 'destiny.connect')
+                    : t(entry.receivedRequest ? 'connections.decline' : 'destiny.letGo')}
                     variant={connect ? 'secondary' : 'brand'} disabled={busy} style={styles.action}
                     onPress={() => void act(async () => {
                       const value = await decideEncounter(entry.encounterId!, connect);

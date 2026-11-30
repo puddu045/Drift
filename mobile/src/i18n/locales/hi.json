@@ -1,4 +1,11 @@
 {
+  "connections.requestSent": "अनुरोध भेजा गया",
+  "connections.acceptConnection": "अनुरोध स्वीकार करें",
+  "connections.confirmTitle": "जुड़ने का अनुरोध भेजें?",
+  "connections.confirmBody": "अनुरोध भेजने पर यह व्यक्ति आपका नाम और प्रोफ़ाइल फ़ोटो देख सकेगा।",
+  "connections.sendRequest": "अनुरोध भेजें",
+  "destiny.feelingIntro": "बताएँ कि आप कैसा महसूस कर रहे हैं। हम दुनिया में किसी ऐसे इंसान को ढूँढ़ेंगे जो आपकी तरह महसूस कर रहा हो।",
+  "destiny.questionIntro": "आज के सवाल का जवाब दें। हम किसी ऐसे इंसान को ढूँढ़ेंगे जिसके जवाब में आपकी जैसी सोच झलके।",
   "destiny.shareFeeling": "मन की बात कहें",
   "destiny.feelingPrompt": "अभी आप कैसा महसूस कर रहे हैं?",
   "destiny.namedMatch": "बधाई हो! आपका मैच {name} से हुआ है।",

@@ -1,4 +1,11 @@
 {
+  "connections.requestSent": "已发送请求",
+  "connections.acceptConnection": "接受连接",
+  "connections.confirmTitle": "发送连接请求吗？",
+  "connections.confirmBody": "发送后，对方将看到你的名字和头像。",
+  "connections.sendRequest": "发送请求",
+  "destiny.feelingIntro": "说说你此刻的心情。我们会在世界各地寻找与你有相似感受的人。",
+  "destiny.questionIntro": "回答今天的问题。我们会从回答中寻找与你想法相近的人。",
   "destiny.shareFeeling": "分享心情",
   "destiny.feelingPrompt": "你现在心情如何？",
   "destiny.namedMatch": "恭喜！你与{name}匹配成功。",

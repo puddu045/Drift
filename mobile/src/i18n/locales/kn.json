@@ -1,4 +1,11 @@
 {
+  "connections.requestSent": "ವಿನಂತಿ ಕಳುಹಿಸಲಾಗಿದೆ",
+  "connections.acceptConnection": "ವಿನಂತಿ ಸ್ವೀಕರಿಸಿ",
+  "connections.confirmTitle": "ಸಂಪರ್ಕ ವಿನಂತಿ ಕಳುಹಿಸಬೇಕೇ?",
+  "connections.confirmBody": "ವಿನಂತಿ ಕಳುಹಿಸಿದಾಗ ಈ ವ್ಯಕ್ತಿಗೆ ನಿಮ್ಮ ಹೆಸರು ಮತ್ತು ಪ್ರೊಫೈಲ್ ಚಿತ್ರ ಕಾಣಿಸುತ್ತದೆ.",
+  "connections.sendRequest": "ವಿನಂತಿ ಕಳುಹಿಸಿ",
+  "destiny.feelingIntro": "ನಿಮಗೆ ಹೇಗನಿಸುತ್ತಿದೆ ಎಂದು ಹಂಚಿಕೊಳ್ಳಿ. ಜಗತ್ತಿನಲ್ಲಿ ನಿಮ್ಮಂತೆಯೇ ಭಾವಿಸುವವರನ್ನು ಹುಡುಕುತ್ತೇವೆ.",
+  "destiny.questionIntro": "ಇಂದಿನ ಪ್ರಶ್ನೆಗೆ ಉತ್ತರಿಸಿ. ನಿಮ್ಮ ಆಲೋಚನೆಗೆ ಹತ್ತಿರವಾದ ಉತ್ತರ ನೀಡಿದವರನ್ನು ಹುಡುಕುತ್ತೇವೆ.",
   "destiny.shareFeeling": "ಭಾವನೆ ಹಂಚಿಕೊಳ್ಳಿ",
   "destiny.feelingPrompt": "ಈಗ ನಿಮಗೆ ಹೇಗನಿಸುತ್ತಿದೆ?",
   "destiny.namedMatch": "ಅಭಿನಂದನೆಗಳು! ನಿಮಗೆ {name} ಅವರೊಂದಿಗೆ ಹೊಂದಾಣಿಕೆ ಸಿಕ್ಕಿದೆ.",

@@ -40,7 +40,7 @@ export function ConnectionsScreen() {
     }).catch((err: unknown) => {
       if (version === generation.current) setError(err instanceof ApiError ? err.message : t('connections.couldNotLoad'));
     });
-  }, [userId]);
+  }, [userId, t]);
   useFocusEffect(useCallback(() => {
     refresh();
     return () => { generation.current++; };
@@ -72,15 +72,20 @@ export function ConnectionsScreen() {
     });
   }, [connections, summaries]);
 
-  const onAccept = async (id: string) => {
-    await acceptRequest(id);
-    refresh(true);
-  };
-
-  const onDecline = async (id: string) => {
-    await declineRequest(id);
-    refresh(true);
-  };
+  const [responding, setResponding] = useState<string | null>(null);
+  async function respond(id: string, accept: boolean) {
+    if (responding || !userId) return;
+    setResponding(id);
+    try {
+      await (accept ? acceptRequest(id) : declineRequest(id));
+      await preloadInbox(userId, true);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('connections.couldNotLoad'));
+    } finally {
+      setResponding(null);
+    }
+  }
 
   return (
     <ScreenContainer floatingTabBar background="haze">
@@ -116,11 +121,14 @@ export function ConnectionsScreen() {
               </View>
               {request.introMessage && <Text style={styles.intro}>“{request.introMessage}”</Text>}
               <View style={styles.requestActions}>
-                <Button label={t('connections.accept')} variant="accept" onPress={() => onAccept(request.id)} style={styles.actionButton} />
+                <Button label={t('connections.accept')} variant="brand" disabled={!!responding}
+                  icon={<Ionicons name="checkmark" size={19} color="white" />}
+                  onPress={() => void respond(request.id, true)} style={styles.actionButton} />
                 <Button
                   label={t('connections.decline')}
-                  variant="destructive"
-                  onPress={() => onDecline(request.id)}
+                  variant="ghost" disabled={!!responding}
+                  icon={<Ionicons name="close" size={19} color={colors.textPrimary} />}
+                  onPress={() => void respond(request.id, false)}
                   style={styles.actionButton}
                 />
               </View>

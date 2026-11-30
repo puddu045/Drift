@@ -1,4 +1,11 @@
 {
+  "connections.requestSent": "Ombi limetumwa",
+  "connections.acceptConnection": "Kubali ombi",
+  "connections.confirmTitle": "Utume ombi la kuungana?",
+  "connections.confirmBody": "Mtu huyu ataona jina lako na picha yako ya wasifu utakapotuma ombi.",
+  "connections.sendRequest": "Tuma ombi",
+  "destiny.feelingIntro": "Eleza unavyojisikia. Tutatafuta mtu mahali fulani duniani anayejisikia kama wewe.",
+  "destiny.questionIntro": "Jibu swali la leo. Tutatafuta mtu ambaye jibu lake linaonyesha mtazamo unaofanana na wako.",
   "destiny.shareFeeling": "Shiriki hisia zako",
   "destiny.feelingPrompt": "Unajisikiaje sasa hivi?",
   "destiny.namedMatch": "Hongera! Umeunganishwa na {name}.",

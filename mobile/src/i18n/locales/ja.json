@@ -1,4 +1,11 @@
 {
+  "connections.requestSent": "リクエスト送信済み",
+  "connections.acceptConnection": "リクエストを承認",
+  "connections.confirmTitle": "つながりのリクエストを送りますか？",
+  "connections.confirmBody": "送信すると、相手にあなたの名前とプロフィール写真が表示されます。",
+  "connections.sendRequest": "送信する",
+  "destiny.feelingIntro": "今の気持ちを聞かせてください。世界のどこかで同じように感じている人を探します。",
+  "destiny.questionIntro": "今日の質問に答えてみましょう。答えから、あなたと考え方が似ている人を探します。",
   "destiny.shareFeeling": "気持ちを共有する",
   "destiny.feelingPrompt": "今、どんな気持ちですか？",
   "destiny.namedMatch": "おめでとうございます！{name}さんとマッチしました。",
