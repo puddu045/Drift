@@ -16,14 +16,15 @@ export type DailyDestiny = {
   question: string;
   nextQuestionAt: string;
   notifyDestiny: boolean;
+  previousQuestions?: {questionId:string;text:string}[];
   acceptingAnswers: boolean;
   entry: Encounter | null;
 };
 export type DestinyField = 'question' | 'own' | 'stranger';
 
 export const getTodayDestiny = () => api.get<DailyDestiny>('/destiny/today');
-export const submitDestiny = (day: string, answer: string) =>
-  api.post<DailyDestiny>('/destiny/answers', { day: day.slice(0, 10), answer });
+export const submitDestiny = (day: string, answer: string, previousQuestionId?:string) =>
+  api.post<DailyDestiny>('/destiny/answers', { day: day.slice(0, 10), answer, previousQuestionId });
 export const getEncounter = (id: string) => api.get<Encounter>(`/destiny/encounters/${id}`);
 export const decideEncounter = (id: string, connect: boolean) =>
   api.post<Encounter>(`/destiny/encounters/${id}/decision`, { connect });
@@ -32,5 +33,5 @@ export const reportEncounter = (id: string, reason: string) =>
 export const getDestinyHistory = (before?: string) => api.get<{ entries: Encounter[]; nextBefore: string | null }>(
   '/destiny/history' + (before ? `?before=${before.slice(0, 10)}` : ''),
 );
-export const translateDestiny = (field: DestinyField, encounterId?: string) =>
-  api.post<{ translatedText: string; language: string }>('/destiny/translate', { field, encounterId });
+export const translateDestiny = (field: DestinyField, encounterId?: string, previousQuestionId?:string) =>
+  api.post<{ translatedText: string; language: string }>('/destiny/translate', { field, encounterId, previousQuestionId });

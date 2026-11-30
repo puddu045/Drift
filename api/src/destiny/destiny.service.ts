@@ -10,13 +10,20 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { randomInt } from 'node:crypto';
+import {
+  cosine,
+  embeddingModel,
+  embeddingVersion,
+  threshold,
+} from './embeddings.js';
+import { createHash } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client.js';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TranslationService } from '../translation/translation.service.js';
 
 export const DAY_MS = 86_400_000;
+const DAILY_QUESTION_COUNT = 3;
 export function utcDay(now: Date) {
   return new Date(Math.floor(now.getTime() / DAY_MS) * DAY_MS);
 }
@@ -47,31 +54,58 @@ export class DestinyService {
     );
   }
 
-  async question(tx: Prisma.TransactionClient, day: Date) {
-    const assigned = await tx.destinyDay.findUnique({ where: { day } });
-    if (assigned) return assigned;
+  private dailyPool(db: Prisma.TransactionClient, day: Date) {
+    return db.destinyDay.findMany({
+      where: { day, questionSlot: { gte: 0 } },
+      orderBy: { questionSlot: 'asc' },
+    });
+  }
+
+  async ensureDailyPool(tx: Prisma.TransactionClient, day: Date) {
+    const assigned = await this.dailyPool(tx, day);
+    if (assigned.length) return assigned;
     const scheduled = await tx.destinySchedule.findUnique({ where: { day } });
     const question = scheduled
       ? await tx.destinyQuestion.findFirst({
           where: { id: scheduled.questionId, enabled: true },
         })
       : null;
-    const next =
-      question ??
-      (
-        await tx.$queryRaw<{ id: string; text: string }[]>`
+    const next = question
+      ? [question]
+      : await tx.$queryRaw<{ id: string; text: string }[]>`
       SELECT q.id, q.text FROM destiny_questions q
       LEFT JOIN destiny_days d ON d."questionId" = q.id
-      WHERE q.enabled GROUP BY q.id ORDER BY MAX(d.day) NULLS FIRST, md5(q.id::text), q.id LIMIT 1
-    `
-      )[0];
-    if (!next)
+      WHERE q.enabled GROUP BY q.id
+      ORDER BY MAX(d.day) NULLS FIRST, random()
+      LIMIT ${DAILY_QUESTION_COUNT}
+    `;
+    if (!next.length)
       throw new ServiceUnavailableException(
         'There is no Destiny question available today.',
       );
-    return tx.destinyDay.create({
-      data: { day, questionId: next.id, text: next.text },
+    const rows = await tx.destinyDay.createManyAndReturn({
+      data: next.map(({ id, text }, questionSlot) => ({
+        day,
+        questionSlot,
+        questionId: id,
+        text,
+      })),
     });
+    return rows.sort(
+      (first, second) => first.questionSlot - second.questionSlot,
+    );
+  }
+
+  private pickQuestion<T>(pool: T[], userId: string, day: Date): T {
+    // The shared pool and the account's slot stay fixed for the entire UTC day.
+    const hash = createHash('sha256')
+      .update(`${day.toISOString()}:${userId}`)
+      .digest();
+    return pool[hash.readUInt32BE(0) % pool.length];
+  }
+
+  async question(tx: Prisma.TransactionClient, day: Date, userId: string) {
+    return this.pickQuestion(await this.ensureDailyPool(tx, day), userId, day);
   }
 
   private adultProfile() {
@@ -126,19 +160,64 @@ export class DestinyService {
     ]);
   }
 
+  private async previousQuestions(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    day: Date,
+  ) {
+    const excluded = await this.exclusions(tx, userId);
+    const since = new Date(+day - 7 * DAY_MS);
+    const answered = await tx.destinyAnswer.findMany({
+      where: { userId, day: { gte: since } },
+      select: { daily: { select: { questionId: true } } },
+    });
+    const rows = await tx.destinyDay.findMany({
+      where: {
+        day: { gte: since, lte: day },
+        questionId: { notIn: answered.map(answer => answer.daily.questionId) },
+        question: { enabled: true, days: { some: {
+          day: { gte: since, lt: day }, questionSlot: { gte: 0 },
+        } } },
+        answers: {
+          some: {
+            userId: { notIn: [...excluded] },
+            encounterId: null,
+            hiddenAt: null,
+            expiresAt: { gt: new Date() },
+            user: {
+              status: 'active',
+              deletedAt: null,
+              profile: this.adultProfile(),
+              destinyAnswers: {
+                none: { encounter: { createdAt: { gte: day } } },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { day: 'desc' },
+      distinct: ['questionId'],
+      select: { questionId: true, text: true },
+    });
+    return rows;
+  }
+
   async today(userId: string) {
     await this.flags.assertNotDisabled(
       'destiny_disabled',
       'Destiny is temporarily disabled.',
     );
     const day = utcDay(new Date());
-    const assigned =
-      (await this.prisma.destinyDay.findUnique({ where: { day } })) ??
-      (await this.transaction((tx) => this.question(tx, day)));
     const own = await this.prisma.destinyAnswer.findUnique({
       where: { userId_day: { userId, day } },
       include: includeAnswer,
     });
+    const pool = own ? [] : await this.dailyPool(this.prisma, day);
+    const assigned =
+      own?.daily ??
+      (pool.length
+        ? this.pickQuestion(pool, userId, day)
+        : await this.transaction((tx) => this.question(tx, day, userId)));
     const [settings, preferences] = await Promise.all([
       this.prisma.destinySettings.findUnique({ where: { id: 1 } }),
       this.prisma.userPreferences.findUnique({
@@ -149,6 +228,11 @@ export class DestinyService {
     return {
       day: day.toISOString(),
       question: assigned.text,
+      previousQuestions: own
+        ? []
+        : (await this.previousQuestions(this.prisma, userId, day)).filter(
+            (q) => q.questionId !== assigned.questionId,
+          ),
       nextQuestionAt: new Date(day.getTime() + DAY_MS).toISOString(),
       notifyDestiny: preferences?.notifyDestiny ?? false,
       acceptingAnswers: settings?.enabled ?? true,
@@ -156,7 +240,12 @@ export class DestinyService {
     };
   }
 
-  async submit(userId: string, day: Date, text: string) {
+  async submit(
+    userId: string,
+    day: Date,
+    text: string,
+    previousQuestionId?: string,
+  ) {
     await this.flags.assertNotDisabled(
       'destiny_disabled',
       'Destiny is temporarily disabled.',
@@ -181,15 +270,69 @@ export class DestinyService {
       });
       if (settings?.enabled === false)
         throw new ForbiddenException('Destiny participation is paused.');
-      const question = await this.question(tx, day);
-      const own = await tx.destinyAnswer.create({
+      let question = await this.question(tx, day, userId);
+      if (previousQuestionId) {
+        const selected = (await this.previousQuestions(tx, userId, day)).find(
+          (q) => q.questionId === previousQuestionId,
+        );
+        if (!selected)
+          throw new ConflictException(
+            'That earlier question is no longer available.',
+          );
+        const existing = await tx.destinyDay.findFirst({
+          where: { day, questionId: selected.questionId, text: selected.text },
+        });
+        const lowest = await tx.destinyDay.aggregate({
+          where: { day },
+          _min: { questionSlot: true },
+        });
+        question =
+          existing ??
+          (await tx.destinyDay.create({
+            data: {
+              day,
+              ...selected,
+              questionSlot: Math.min(0, lowest._min.questionSlot ?? 0) - 1,
+            },
+          }));
+      }
+      await tx.destinyAnswer.create({
         data: {
           day,
+          questionSlot: question.questionSlot,
           userId,
           text,
           expiresAt: new Date(+now + (settings?.expiryDays ?? 7) * DAY_MS),
         },
       });
+    });
+    return this.today(userId);
+  }
+
+  async matchReady(answerId: string) {
+    await this.transaction(async (tx) => {
+      const now = new Date();
+      const day = utcDay(now);
+      const settings = await tx.destinySettings.findUnique({
+        where: { id: 1 },
+      });
+      if (
+        process.env.DESTINY_SEMANTIC_MATCHING_ENABLED !== 'true' ||
+        settings?.semantic === false ||
+        settings?.enabled === false
+      )
+        return;
+      const own = await tx.destinyAnswer.findFirst({
+        where: {
+          id: answerId,
+          encounterId: null,
+          hiddenAt: null,
+          expiresAt: { gt: now },
+        },
+        include: { daily: true },
+      });
+      if (!own || !(await this.eligibility(tx, own.userId))) return;
+      const { userId, daily: question } = own;
       const matchedToday = { encounter: { createdAt: { gte: day } } };
       if (
         await tx.destinyAnswer.findFirst({
@@ -219,17 +362,81 @@ export class DestinyService {
             destinyAnswers: { none: matchedToday },
           },
         },
-        select: { id: true, userId: true, day: true },
+        select: { id: true, userId: true, submittedAt: true },
       });
-      const current = candidates.filter((candidate) => +candidate.day === +day);
-      const pool = current.length ? current : candidates;
-      const newPeople = pool.filter(
-        (candidate) => !prior.has(candidate.userId),
-      );
-      const eligible = newPeople.length ? newPeople : pool;
-      if (!eligible.length) return;
-      const match = eligible[randomInt(eligible.length)];
-      const encounter = await tx.destinyEncounter.create({ data: {} });
+      if (!candidates.length) return;
+      const [extension] = await tx.$queryRaw<
+        { enabled: boolean }[]
+      >`SELECT to_regprocedure('destiny_vector_score(destiny_embeddings,destiny_embeddings)') IS NOT NULL AS enabled`;
+      const scores = new Map<string, number>();
+      const valid = Prisma.sql`e.status='ready' AND e.model=${embeddingModel()} AND e.version=${embeddingVersion()} AND e.digest=md5(a.text)`;
+      const sourceRows = await tx.$queryRaw<
+        { embedding: number[] }[]
+      >`SELECT e.embedding FROM destiny_embeddings e JOIN destiny_answers a ON a.id=e.answer_id WHERE e.answer_id=${own.id}::uuid AND ${valid}`;
+      if (!sourceRows.length) return;
+      for (let offset = 0; offset < candidates.length; offset += 64) {
+        const ids = candidates
+          .slice(offset, offset + 64)
+          .map((c) => Prisma.sql`${c.id}::uuid`);
+        const from = Prisma.sql`FROM destiny_embeddings e JOIN destiny_answers a ON a.id=e.answer_id WHERE e.answer_id IN (${Prisma.join(ids)}) AND ${valid}`;
+        if (extension.enabled) {
+          const rows = await tx.$queryRaw<
+            { id: string; score: number }[]
+          >`SELECT e.answer_id AS id,destiny_vector_score(e,(SELECT src FROM destiny_embeddings src WHERE src.answer_id=${own.id}::uuid)) AS score ${from}`;
+          rows.forEach((row) => scores.set(row.id, row.score));
+        } else {
+          const rows = await tx.$queryRaw<
+            { id: string; embedding: number[] }[]
+          >`SELECT e.answer_id AS id,e.embedding ${from}`;
+          rows.forEach((row) =>
+            scores.set(row.id, cosine(sourceRows[0].embedding, row.embedding)),
+          );
+        }
+      }
+      const minutes = settings?.minutes ?? [30, 360, 1440];
+      const thresholds = settings?.thresholds ?? [0.9, 0.84, 0.75, 0.71];
+      const ranked = candidates
+        .flatMap((candidate) => {
+          const score = scores.get(candidate.id);
+          if (score === undefined) return [];
+          const minimum = Math.max(
+            threshold(own.submittedAt, now, minutes, thresholds),
+            threshold(candidate.submittedAt, now, minutes, thresholds),
+          );
+          return score >= minimum ? [{ ...candidate, score }] : [];
+        })
+        .sort(
+          (a, b) =>
+            Number(prior.has(a.userId)) - Number(prior.has(b.userId)) ||
+            b.score - a.score,
+        );
+      const match = ranked[0];
+      if (!match) return;
+      await lockConnectionPair(tx, userId, match.userId);
+      // Lock both answer rows against moderation while committing this encounter.
+      const locked = await tx.$queryRaw<
+        { id: string }[]
+      >`SELECT id FROM destiny_answers
+        WHERE id IN (${own.id}::uuid,${match.id}::uuid) AND "encounterId" IS NULL
+        AND "hiddenAt" IS NULL AND "expiresAt">clock_timestamp() ORDER BY id FOR UPDATE`;
+      if (
+        locked.length !== 2 ||
+        (await this.exclusions(tx, userId)).has(match.userId)
+      )
+        return;
+      const participants = await tx.user.count({
+        where: {
+          id: { in: [userId, match.userId] },
+          status: 'active',
+          deletedAt: null,
+          profile: this.adultProfile(),
+          destinyAnswers: { none: matchedToday },
+        },
+      });
+      if (participants !== 2) return;
+      const encounter = await tx.destinyEncounter.create({
+        data: { similarity: match.score },
+      });
       await tx.destinyAnswer.update({
         where: { id: own.id },
         data: { encounterId: encounter.id, slot: 1 },
@@ -240,7 +447,6 @@ export class DestinyService {
       });
       await this.event(tx, encounter.id, [userId, match.userId], 'matched');
     });
-    return this.today(userId);
   }
 
   private event(
@@ -448,7 +654,7 @@ export class DestinyService {
 
   async translate(
     userId: string,
-    input: { field: 'question' | 'own' | 'stranger'; encounterId?: string },
+    input: { field: 'question' | 'own' | 'stranger'; encounterId?: string;previousQuestionId?:string },
   ) {
     const language = await this.translation.getPreferredLanguage(userId);
     await this.flags.assertNotDisabled(
@@ -462,9 +668,14 @@ export class DestinyService {
     const entry = input.encounterId
       ? await this.participant(this.prisma, userId, input.encounterId)
       : null;
+    const previous = input.previousQuestionId
+      ? (await this.previousQuestions(this.prisma,userId,utcDay(new Date()))).find(q=>q.questionId===input.previousQuestionId) : undefined;
+    if (input.previousQuestionId && !previous) throw new NotFoundException('Question unavailable.');
     const day = entry
       ? entry.own.daily
-      : await this.transaction((tx) => this.question(tx, utcDay(new Date())));
+      : previous ?? await this.transaction((tx) =>
+          this.question(tx, utcDay(new Date()), userId),
+        );
     const answer = input.field === 'stranger' ? entry?.peer : entry?.own;
     if (input.field !== 'question' && !answer)
       throw new BadRequestException('Answer unavailable.');

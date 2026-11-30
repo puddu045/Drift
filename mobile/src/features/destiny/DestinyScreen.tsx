@@ -85,11 +85,23 @@ export function DestinyScreen() {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const answerInput = useRef<ComponentRef<typeof TextInput>>(null);
   const version = useRef(0);
+  const [showEarlier,setShowEarlier] = useState(false);
+  const [previousQuestion, setPreviousQuestion] = useState<{questionId:string;text:string}>();
+  const formDay = useRef(today?.day);
+  const receiveToday = useCallback((value: DailyDestiny) => {
+    if (value.day !== formDay.current) {
+      setPreviousQuestion(undefined);
+      setShowEarlier(false);
+      setInput('');
+      formDay.current = value.day;
+    }
+    setToday(value);
+  }, []);
   const activeEntry = selected ?? today?.entry;
   const entry = activeEntry?.status === 'waiting' && Date.parse(activeEntry.expiresAt) <= now
     ? { ...activeEntry, status: 'expired' as const } : activeEntry;
 
-  const entryKey = entry?.encounterId ?? entry?.day ?? today?.day;
+  const entryKey = entry?.encounterId ?? entry?.day ?? previousQuestion?.questionId ?? today?.day;
   const reporting = !!entryKey && entryKey === reportKey;
   const reported = !!entryKey && entryKey === reportedKey;
   const translations = translationState.key === entryKey ? translationState.values : {};
@@ -104,11 +116,11 @@ export function DestinyScreen() {
     if (!userId) return;
     const request = ++version.current;
     void preloadDestiny(userId, force).then(value => {
-      if (version.current === request) { setToday(value); setError(''); }
+      if (version.current === request) { receiveToday(value); setError(''); }
     }).catch(err => {
       if (version.current === request) setError(err instanceof Error ? err.message : t('destiny.errorLoad'));
     });
-  }, [userId, t]);
+  }, [userId, t, receiveToday]);
 
   useEffect(() => onReconnect(() => refresh(true)), [refresh]);
 
@@ -177,7 +189,7 @@ export function DestinyScreen() {
   function applyToday(value: DailyDestiny) {
     version.current++;
     if (userId) cacheDestiny(userId, value);
-    setToday(value);
+    receiveToday(value);
   }
 
   function loadHistory(before?: string) {
@@ -193,7 +205,7 @@ export function DestinyScreen() {
       showTranslation(field);
     } else {
       void act(async () => {
-        const result = await translateDestiny(field, id);
+        const result = await translateDestiny(field, id, !id ? previousQuestion?.questionId : undefined);
         showTranslation(field, result.translatedText);
       });
     }
@@ -253,8 +265,8 @@ export function DestinyScreen() {
           {!browsing && !entry && !today && !!error && <Button label={t('destiny.tryAgain')} variant="secondary" onPress={() => refresh(true)} />}
           {!browsing && !entry && today && <>
             <View style={[styles.glass, { padding: Math.round(12 + 4 * room), gap: Math.round(5 + 4 * room) }]}>
-              <Text style={styles.muted}>{t('destiny.todaysQuestion')}</Text>
-              <Text style={[styles.question, quote, { lineHeight: Math.round(26 + 4 * room) }]}>{translations.question ?? today.question}</Text>
+              <Text style={styles.muted}>{previousQuestion ? t('destiny.previousQuestion') : t('destiny.todaysQuestion')}</Text>
+              <Text style={[styles.question, quote, { lineHeight: Math.round(26 + 4 * room) }]}>{translations.question ?? previousQuestion?.text ?? today.question}</Text>
               <Text style={styles.link} accessibilityRole="button" onPress={() => translate('question')}>{translations.question ? t('common.showOriginal') : t('common.translate')}</Text>
               {today.acceptingAnswers && <>
                 <TextInput ref={answerInput} value={input} onChangeText={setInput} multiline maxLength={250}
@@ -265,9 +277,20 @@ export function DestinyScreen() {
             </View>
             {today.acceptingAnswers ? <>
               <Button label={t('destiny.submit')} variant="secondary" disabled={busy || !input.trim()}
-                onPress={() => void act(async () => { applyToday(await submitDestiny(today.day, input.trim())); setInput(''); })} />
+                onPress={() => void act(async () => { applyToday(await submitDestiny(today.day, input.trim(), previousQuestion?.questionId)); setInput(''); })} />
               <Text style={styles.muted}>{t('destiny.answersRevealed')}</Text>
             </> : <Text style={styles.muted}>{t('destiny.paused')}</Text>}
+            {today.acceptingAnswers && !input && (!!today.previousQuestions?.length || previousQuestion) && <>
+              <Text accessibilityRole="button" style={styles.link}
+                accessibilityState={{expanded:showEarlier}}
+                onPress={()=>setShowEarlier(value=>!value)}>{t('destiny.previousQuestions')}</Text>
+              {showEarlier && <View style={styles.glass}>
+                {previousQuestion && <Text accessibilityRole="button" style={styles.link}
+                  onPress={()=>{setPreviousQuestion(undefined);setShowEarlier(false);}}>{t('destiny.todaysQuestion')}</Text>}
+                {today.previousQuestions?.map(q=><Text key={q.questionId} accessibilityRole="button" style={styles.link}
+                  onPress={()=>{setPreviousQuestion(q);setShowEarlier(false);scroll.current?.scrollTo({y:0,animated:false});}}>{q.text}</Text>)}
+              </View>}
+            </>}
           </>}
           {!browsing && entry && <>
             <Text accessibilityLiveRegion="polite" style={styles.heading}>{t(STATUS_COPY_KEYS[entry.status])}</Text>

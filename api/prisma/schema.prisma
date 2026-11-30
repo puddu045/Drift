@@ -546,11 +546,13 @@ model DestinyQuestion {
 }
 
 model DestinyDay {
-  day DateTime @id @db.Date
+  day DateTime @db.Date
+  questionSlot Int @default(0)
   questionId String @db.Uuid
   text String
   question DestinyQuestion @relation(fields: [questionId], references: [id])
   answers DestinyAnswer[]
+  @@id([day, questionSlot])
   @@index([questionId, day])
   @@map("destiny_days")
 }
@@ -562,6 +564,10 @@ model DestinySchedule {
 }
 
 model DestinySettings {
+  semantic Boolean @default(true)
+  thresholds Float[] @default([0.90,0.84,0.75,0.71])
+  minutes Int[] @default([30,360,1440])
+  budget Int @default(100)
   id Int @id @default(1)
   enabled Boolean @default(true)
   expiryDays Int @default(7)
@@ -569,9 +575,12 @@ model DestinySettings {
 }
 
 model DestinyAnswer {
+  embedding DestinyEmbedding?
+  submittedAt DateTime @default(now()) @db.Timestamptz
   id String @id @default(uuid()) @db.Uuid
   userId String @db.Uuid
   day DateTime @db.Date
+  questionSlot Int @default(0)
   text String
   expiresAt DateTime
   encounterId String? @db.Uuid
@@ -579,7 +588,7 @@ model DestinyAnswer {
   decision Boolean?
   hiddenAt DateTime?
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  daily DestinyDay @relation(fields: [day], references: [day])
+  daily DestinyDay @relation(fields: [day, questionSlot], references: [day, questionSlot])
   encounter DestinyEncounter? @relation(fields: [encounterId], references: [id], onDelete: Cascade)
   reports Report[]
   @@unique([userId, day])
@@ -589,6 +598,7 @@ model DestinyAnswer {
 }
 
 model DestinyEncounter {
+  similarity Float?
   id String @id @default(uuid()) @db.Uuid
   createdAt DateTime @default(now())
   closedAt DateTime?
@@ -608,4 +618,25 @@ model DestinyEvent {
   encounter DestinyEncounter? @relation(fields: [encounterId], references: [id], onDelete: Cascade)
   @@index([createdAt])
   @@map("destiny_events")
+}
+
+model DestinyEmbedding {
+  answerId String @id @map("answer_id") @db.Uuid
+  answer DestinyAnswer @relation(fields:[answerId], references:[id], onDelete:Cascade)
+  model String
+  version String
+  digest String
+  status String @default("pending")
+  attempts Int @default(0)
+  due DateTime @default(now()) @db.Timestamptz
+  embedding Float[] @db.Real
+  @@index([status,due], map:"destiny_embedding_jobs")
+  @@map("destiny_embeddings")
+}
+
+model DestinyAiUsage {
+  day DateTime @id @db.Date
+  inputs Int
+  failures Int @default(0)
+  @@map("destiny_ai_usage")
 }

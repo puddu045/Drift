@@ -8,7 +8,8 @@ type Question = { id: string; text: string; category: string; enabled: boolean }
 type Overview = {
   questions: Question[];
   schedule: { day: string; questionId: string }[];
-  settings: { enabled: boolean; expiryDays: number };
+  settings: { enabled:boolean;expiryDays:number;semantic:boolean;budget:number;minutes:number[];thresholds:number[] };
+  semanticMetrics:Record<string,number|null>;
   daily: { day: string; participants: number }[];
   counts: { pending: number; completed: number; expired: number; connected: number; mutualRate: number };
 };
@@ -16,13 +17,18 @@ type Overview = {
 const field = 'rounded border border-slate-300 px-3 py-2';
 const action = 'rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50';
 const panel = 'space-y-3 rounded-xl border border-slate-200 bg-white p-5';
+const metricLabels: Record<string,string> = {
+  pending:'Pending embeddings', ready:'Completed embeddings', failed:'Failed embeddings',
+  matched:'Matched encounters',inputsToday:'Embedding inputs attempted today',failuresToday:'Failed inputs today',
+  averageSimilarity:'Average matched cosine similarity',averageWaitMinutes:'Average wait in minutes',
+};
 const emptyQuestion = { id: '', text: '', category: '', enabled: true };
 
 export default function DestinyPage() {
   const [data, setData] = useState<Overview>();
   const [question, setQuestion] = useState<Question>(emptyQuestion);
   const [schedule, setSchedule] = useState({ day: '', questionId: '' });
-  const [settings, setSettings] = useState({ enabled: true, expiryDays: 7 });
+  const [settings, setSettings] = useState({ enabled:true, expiryDays:7, semantic:true,budget:100,minutes:[30,360,1440],thresholds:[0.90,0.84,0.75,0.71] });
   const [category, setCategory] = useState('');
   const [categoryName, setCategoryName] = useState('');
   const [error, setError] = useState('');
@@ -66,6 +72,12 @@ export default function DestinyPage() {
             <dd className="text-lg font-semibold">{label === 'mutualRate' ? `${(value * 100).toFixed(1)}%` : value}</dd>
           </div>)}
         </dl>
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {Object.entries(data.semanticMetrics ?? {}).map(([key,value])=><div key={key}>
+            <dt className="text-sm text-slate-600">{metricLabels[key] ?? key}</dt>
+            <dd>{value == null ? 'No data yet' : Number(value.toFixed(3))}</dd>
+          </div>)}
+        </dl>
         <details>
           <summary>Daily participation · Last 30 days</summary>
           {data.daily.map(day => <p key={day.day}>{day.day.slice(0, 10)} UTC · {day.participants} answers</p>)}
@@ -76,6 +88,9 @@ export default function DestinyPage() {
         <p className="text-sm text-slate-600">Each person can submit one answer per UTC day.</p>
         <label className="block"><input type="checkbox" checked={settings.enabled}
           onChange={event => setSettings({ ...settings, enabled: event.target.checked })} /> Allow daily participation</label>
+        <label className="block"><input type="checkbox" checked={settings.semantic} onChange={e=>setSettings({...settings,semantic:e.target.checked})}/> Enable semantic matching</label>
+        <label className="block">Daily embedding input limit <input className={field} type="number" min="0" max="10000" value={settings.budget} onChange={e=>setSettings({...settings,budget:Number(e.target.value)})}/></label>
+        {(['thresholds','minutes'] as const).map(key=><fieldset key={key}><legend>{key==='minutes'?'Waiting boundaries in minutes':'Minimum cosine similarity for each stage'}</legend>{settings[key].map((value,i)=><label key={i}>Stage {i+1} <input className={field} type="number" step={key==='minutes'?1:0.01} value={value} onChange={e=>setSettings({...settings,[key]:settings[key].map((v,j)=>j===i?Number(e.target.value):v)})}/></label>)}</fieldset>)}
         <label className="block">Matching window in days <input className={field} type="number" min={1} max={7} required value={settings.expiryDays}
           onChange={event => setSettings({ ...settings, expiryDays: Number(event.target.value) })} /></label>
         <button className={action} disabled={saving}>Save settings</button>

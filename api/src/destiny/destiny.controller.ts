@@ -1,5 +1,14 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
-import { CurrentUser } from '@nestjs/authentication';
+import {
+  Headers,
+  UnauthorizedException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { Public, CurrentUser } from '@nestjs/authentication';
 import { Throttle } from '@nestjs/throttler';
 import { z } from 'zod';
 import type { AuthenticatedUser } from '../auth/current-user.js';
@@ -9,11 +18,13 @@ import { DestinyService } from './destiny.service.js';
 const date = z.iso.date().transform((value) => new Date(value));
 const submitSchema = z.object({
   day: date,
+  previousQuestionId: z.uuid().optional(),
   answer: z.string().trim().min(1).max(250),
 });
 const decisionSchema = z.object({ connect: z.boolean() });
 const reportSchema = z.object({ reason: z.string().trim().min(1).max(500) });
 const translationSchema = z.object({
+  previousQuestionId: z.uuid().optional(),
   field: z.enum(['question', 'own', 'stranger']),
   encounterId: z.uuid().optional(),
 });
@@ -24,6 +35,17 @@ export class DestinyController {
     private readonly destiny: DestinyService,
     private readonly worker: DestinyWorker,
   ) {}
+
+  @Public()
+  @Post('recovery')
+  async recover(@Headers('authorization') authorization?: string) {
+    if (
+      !process.env.CRON_SECRET ||
+      authorization !== 'Bearer ' + process.env.CRON_SECRET
+    )
+      throw new UnauthorizedException();
+    await this.worker.recover();
+  }
 
   @Get('today')
   today(@CurrentUser() user: AuthenticatedUser) {
@@ -53,7 +75,12 @@ export class DestinyController {
     @CurrentUser() user: AuthenticatedUser,
     @Body({ schema: submitSchema }) body: z.output<typeof submitSchema>,
   ) {
-    const result = await this.destiny.submit(user.id, body.day, body.answer);
+    const result = await this.destiny.submit(
+      user.id,
+      body.day,
+      body.answer,
+      body.previousQuestionId,
+    );
     this.worker.wake();
     return result;
   }

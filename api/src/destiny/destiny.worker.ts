@@ -1,3 +1,4 @@
+import { SemanticJobs } from './semantic-jobs.js';
 import {
   Injectable,
   Logger,
@@ -12,10 +13,12 @@ import { DestinyService, utcDay } from './destiny.service.js';
 export class DestinyWorker implements OnModuleInit, OnModuleDestroy {
   private timer?: ReturnType<typeof setInterval>;
   private running = false;
+  private nextSemanticRun = 0;
   private readonly logger = new Logger(DestinyWorker.name);
 
   constructor(
     private readonly destiny: DestinyService,
+    private readonly semantic: SemanticJobs,
     private readonly notifications: NotificationsService,
     private readonly flags: FeatureFlagsService,
   ) {}
@@ -29,6 +32,12 @@ export class DestinyWorker implements OnModuleInit, OnModuleDestroy {
     clearInterval(this.timer);
   }
 
+  async recover() {
+    if (!(await this.flags.isEnabled('destiny_disabled')))
+      await this.semantic.run();
+    this.wake();
+  }
+
   wake() {
     void this.run();
   }
@@ -39,6 +48,10 @@ export class DestinyWorker implements OnModuleInit, OnModuleDestroy {
     try {
       const day = utcDay(new Date());
       const isDisabled = await this.flags.isEnabled('destiny_disabled');
+      if (!isDisabled && Date.now() >= this.nextSemanticRun) {
+        this.nextSemanticRun = Date.now() + 15000;
+        await this.semantic.run();
+      }
       const notifications = await this.destiny.transaction(async (tx) => {
         // Claim a small batch of daily reminders without sending during the transaction.
         const settings = await tx.destinySettings.findUnique({
@@ -46,12 +59,15 @@ export class DestinyWorker implements OnModuleInit, OnModuleDestroy {
         });
         if (settings?.enabled !== false && !isDisabled) {
           const hasQuestion =
-            (await tx.destinyDay.findUnique({ where: { day } })) ??
+            (await tx.destinyDay.findFirst({
+              where: { day },
+              select: { day: true },
+            })) ??
             (await tx.destinyQuestion.findFirst({
               where: { enabled: true },
               select: { id: true },
             }));
-          if (hasQuestion) await this.destiny.question(tx, day);
+          if (hasQuestion) await this.destiny.ensureDailyPool(tx, day);
           const recipients = !hasQuestion
             ? []
             : await tx.$queryRaw<{ userId: string }[]>`

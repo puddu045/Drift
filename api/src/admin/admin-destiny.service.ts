@@ -57,11 +57,29 @@ export class AdminDestinyService {
     return {
       questions,
       schedule,
-      settings: settings ?? { enabled: true, expiryDays: 7 },
+      settings: settings ?? {
+        enabled: true,
+        expiryDays: 7,
+        semantic: true,
+        budget: 100,
+        minutes: [30, 360, 1440],
+        thresholds: [0.9, 0.84, 0.75, 0.71],
+      },
       daily: daily.map((item) => ({
         day: item.day,
         participants: item._count._all,
       })),
+      semanticMetrics: (
+        await this.prisma.$queryRaw<Record<string, number | null>[]>`SELECT
+        (SELECT count(*)::int FROM destiny_answers a LEFT JOIN destiny_embeddings e ON e.answer_id=a.id WHERE a."expiresAt">now() AND a."encounterId" IS NULL AND coalesce(e.status,'pending') IN ('pending','retry','limited','working')) AS pending,
+        (SELECT count(*)::int FROM destiny_embeddings WHERE status='ready') AS ready,
+        (SELECT count(*)::int FROM destiny_embeddings WHERE status='failed') AS failed,
+        (SELECT coalesce(sum(inputs),0)::int FROM destiny_ai_usage WHERE day=(now() at time zone 'UTC')::date) AS "inputsToday",
+        (SELECT coalesce(sum(failures),0)::int FROM destiny_ai_usage WHERE day=(now() at time zone 'UTC')::date) AS "failuresToday",
+        (SELECT count(*)::int FROM destiny_encounters) AS matched,
+        (SELECT avg(similarity) FROM destiny_encounters) AS "averageSimilarity",
+        (SELECT avg(extract(epoch from ((e."createdAt" at time zone 'UTC')-a."submittedAt"))/60)::float8 FROM destiny_encounters e JOIN destiny_answers a ON a."encounterId"=e.id WHERE e.similarity IS NOT NULL) AS "averageWaitMinutes"`
+      )[0],
       counts: {
         pending,
         expired,

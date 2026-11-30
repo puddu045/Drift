@@ -6,7 +6,7 @@ import { DestinyService, utcDay } from './destiny.service.js';
 
 function setup() {
   const tx = {
-    destinyDay: { findUnique: vi.fn(), create: vi.fn() },
+    destinyDay: { findMany: vi.fn(), createManyAndReturn: vi.fn() },
     destinySchedule: { findUnique: vi.fn() },
     destinyQuestion: { findFirst: vi.fn() },
     destinyAnswer: { findFirst: vi.fn() },
@@ -39,17 +39,17 @@ describe('Destiny', () => {
 
   it('reuses the assigned snapshot; translation uses the existing quota and cache service', async () => {
     const { service, tx, translation } = setup();
-    tx.destinyDay.findUnique.mockResolvedValue({
+    tx.destinyDay.findMany.mockResolvedValue([{
       questionId: 'question',
       text: 'A question',
-    });
+    }]);
     await expect(
       service.translate('viewer', { field: 'question' }),
     ).resolves.toEqual({
       translatedText: 'Una pregunta',
       language: 'es',
     });
-    expect(tx.destinyDay.create).not.toHaveBeenCalled();
+    expect(tx.destinyDay.createManyAndReturn).not.toHaveBeenCalled();
     expect(translation.reserveDailyQuota).toHaveBeenCalledWith(
       'viewer',
       'destiny_question',
@@ -60,6 +60,19 @@ describe('Destiny', () => {
       'es',
       [{ id: 'question', type: 'destiny_question' }],
     );
+  });
+
+  it('uses an explicitly scheduled question for all accounts on that day', async () => {
+    const { service, tx } = setup();
+    tx.destinyDay.findMany.mockResolvedValue([]);
+    tx.destinySchedule.findUnique.mockResolvedValue({ questionId: 'scheduled' });
+    tx.destinyQuestion.findFirst.mockResolvedValue({ id: 'scheduled', text: 'A scheduled question' });
+    tx.destinyDay.createManyAndReturn.mockImplementation(({ data }) => data);
+    const day = utcDay(new Date());
+    await expect(service.transaction(db => service.question(db, day, 'viewer'))).resolves.toEqual({
+      day, questionSlot: 0, questionId: 'scheduled', text: 'A scheduled question',
+    });
+    expect(tx.$queryRaw).not.toHaveBeenCalled();
   });
 
   it('requires participation before accessing or translating a private encounter', async () => {

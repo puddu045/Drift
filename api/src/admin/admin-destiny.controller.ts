@@ -27,6 +27,18 @@ const schedule = z.object({
 });
 const settings = z.object({
   enabled: z.boolean(),
+  semantic: z.boolean().optional(),
+  budget: z.number().int().min(0).max(10000).optional(),
+  minutes: z
+    .array(z.number().int().min(1).max(10079))
+    .length(3)
+    .refine((v) => v.every((n, i) => !i || n > v[i - 1]))
+    .optional(),
+  thresholds: z
+    .array(z.number().min(0.01).max(1))
+    .length(4)
+    .refine((v) => v.every((n, i) => !i || n <= v[i - 1]))
+    .optional(),
   expiryDays: z.number().int().min(1).max(7),
 });
 

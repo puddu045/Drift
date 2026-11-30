@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createHmac, randomUUID } from 'node:crypto';
 
 import { INestApplication } from '@nestjs/common';
@@ -318,20 +319,43 @@ describe('Destiny (e2e)', () => {
     await app.close();
   });
 
-  it('shares a daily prompt, deduplicates simultaneous answers and reveals identities only after mutual consent', async () => {
-    const ids = [randomUUID(), randomUUID(), randomUUID()];
-    const [alice, bob, outsider] = ids.map(id => signTestToken(id));
+  async function processEmbeddings() {
+    const { SemanticJobs } = await import('../src/destiny/semantic-jobs.js');
+    const jobs = app.get(SemanticJobs);
+    jobs.provider = { embed: async texts => texts.map(text => {
+      const v = Array<number>(1024).fill(0);
+      v[text.startsWith('Older answer') && !text.endsWith('0') ? 1 : 0] = 1;
+      return v;
+    }) };
+    process.env.DESTINY_SEMANTIC_MATCHING_ENABLED = 'true';
+    try { await jobs.run(); } finally { delete process.env.DESTINY_SEMANTIC_MATCHING_ENABLED; }
+  }
+
+  it('matches users with a shared prompt, deduplicates simultaneous answers and reveals identities only after mutual consent', async () => {
+    const getDaily = (token: string) => request(app.getHttpServer()).get('/destiny/today').set('Authorization', `Bearer ${token}`).expect(200);
+    const candidates = await Promise.all(Array.from({ length: 4 }, async () => {
+      const id = randomUUID();
+      const token = signTestToken(id);
+      const { body } = await getDaily(token);
+      return { id, token, question: body.question as string };
+    }));
+    const aliceIndex = candidates.findIndex((candidate, index) =>
+      candidates.slice(index + 1).some(other => other.question === candidate.question));
+    const first = candidates[aliceIndex];
+    const second = candidates.slice(aliceIndex + 1).find(candidate => candidate.question === first.question)!;
+    const [alice, bob, outsider] = [first.token, second.token, signTestToken(randomUUID())];
+    const ids = [first.id, second.id];
     for (const token of [alice, bob]) {
       await request(app.getHttpServer()).patch('/profiles/me').set('Authorization', `Bearer ${token}`)
         .send({ displayName: 'Same Destiny Name' }).expect(200);
     }
-    const getDaily = (token: string) => request(app.getHttpServer()).get('/destiny/today').set('Authorization', `Bearer ${token}`).expect(200);
     const current = await getDaily(alice);
     expect((await getDaily(bob)).body.question).toBe(current.body.question);
     const day = current.body.day.slice(0, 10);
     const submit = (token: string, answer: string) => request(app.getHttpServer()).post('/destiny/answers')
       .set('Authorization', `Bearer ${token}`).send({ day, answer }).expect(201);
     await Promise.all([submit(alice, 'Quiet mornings.'), submit(alice, 'A second attempt.'), submit(bob, 'Going for a walk.')]);
+    await processEmbeddings();
     const { entry } = (await getDaily(alice)).body;
     expect(entry).toMatchObject({ status: 'matched', profile: null, strangerAnswer: 'Going for a walk.' });
     expect(JSON.stringify(entry)).not.toContain(ids[1]);
@@ -351,35 +375,98 @@ describe('Destiny (e2e)', () => {
     expect(await prisma.destinyAnswer.count({ where: { userId: { in: ids } } })).toBe(2);
   });
 
+  it('recovers a previous question, retries within budget, and matches English and Hindi only after their threshold opens', async () => {
+    const {SemanticJobs} = await import('../src/destiny/semantic-jobs.js');
+    const {DestinyService,DAY_MS,utcDay} = await import('../src/destiny/destiny.service.js');
+    const {PrismaService} = await import('../src/prisma/prisma.service.js');
+    const prisma = app.get(PrismaService), destiny = app.get(DestinyService), jobs = app.get(SemanticJobs);
+    const fixture = JSON.parse(readFileSync(new URL('./fixtures/destiny-reference-vectors.json',import.meta.url),'utf8')) as {text:string;vector:string}[];
+    const today = utcDay(new Date()), yesterday = new Date(+today-DAY_MS);
+    const [first, second] = [randomUUID(),randomUUID()];
+    const prompt = await prisma.destinyQuestion.create({data:{category:'Test',text:'What makes you happy?'}});
+    const row = await prisma.destinyDay.create({data:{day:yesterday,questionSlot:1000,questionId:prompt.id,text:prompt.text}});
+    const settings = await prisma.destinySettings.findUnique({where:{id:1}});
+    let calls=0;
+    try {
+      for (const id of [first,second]) await prisma.user.create({data:{id,profile:{create:{displayName:'Test'}}}});
+      await prisma.destinyAnswer.create({data:{day:yesterday,questionSlot:row.questionSlot,userId:first,text:fixture[0].text,expiresAt:new Date(+today+DAY_MS)}});
+      expect((await destiny.today(second)).previousQuestions).toContainEqual({questionId:prompt.id,text:prompt.text});
+      await destiny.submit(second,today,fixture[1].text,prompt.id);
+      await destiny.submit(second,today,'Duplicate');
+      expect(await prisma.destinyAnswer.count({where:{userId:second}})).toBe(1);
+      jobs.provider={embed:async texts=>{
+        calls++;
+        if(calls===1) throw new Error('429');
+        return texts.map(text=>{
+          const bytes=Buffer.from(fixture.find(item=>item.text===text)!.vector,'base64');
+          return Array.from({length:1024},(_,i)=>bytes.readFloatLE(4*i));
+        });
+      }};
+      await prisma.destinySettings.upsert({where:{id:1},create:{id:1,budget:0},update:{budget:0}});
+      process.env.DESTINY_SEMANTIC_MATCHING_ENABLED='true';
+      await jobs.run();
+      expect(calls).toBe(0);
+      await prisma.destinySettings.update({where:{id:1},data:{budget:10000}});
+      await jobs.run();
+      expect(calls).toBe(1);
+      const ids=(await prisma.destinyAnswer.findMany({where:{userId:{in:[first,second]}},select:{id:true}})).map(a=>a.id);
+      await prisma.destinyEmbedding.updateMany({where:{answerId:{in:ids}},data:{due:new Date(0)}});
+      await jobs.run();
+      expect((await destiny.today(second)).entry?.status).toBe('waiting');
+      await prisma.destinyAnswer.updateMany({where:{id:{in:ids}},data:{submittedAt:new Date(Date.now()-25*3600000)}});
+      await Promise.all(ids.map(id=>destiny.matchReady(id)));
+      expect((await destiny.today(second)).entry).toMatchObject({status:'matched',strangerAnswer:fixture[0].text,profile:null});
+      expect(calls).toBe(2);
+    } finally {
+      delete process.env.DESTINY_SEMANTIC_MATCHING_ENABLED;
+      await prisma.user.deleteMany({where:{id:{in:[first,second]}}});
+      await prisma.destinyDay.deleteMany({where:{questionId:prompt.id}});
+      await prisma.destinyQuestion.delete({where:{id:prompt.id}});
+      await prisma.destinySettings.updateMany({where:{id:1},data:{budget:settings?.budget??100}});
+    }
+  });
+
   it('matches an older eligible answer for a repeated question and excludes blocked, connected and expired candidates', async () => {
     const prisma = app.get((await import('../src/prisma/prisma.service.js')).PrismaService);
     const { DestinyService, utcDay, DAY_MS } = await import('../src/destiny/destiny.service.js');
     const destiny = app.get(DestinyService);
-    const ids = Array.from({ length: 5 }, () => randomUUID());
-    const [viewer, eligible, blocked, connected, expired] = ids;
+    const ids = Array.from({ length: 6 }, () => randomUUID());
+    const [viewer, eligible, blocked, connected, expired, muted] = ids;
     const today = utcDay(new Date());
     const yesterday = new Date(+today - DAY_MS);
-    const question = await destiny.transaction(tx => destiny.question(tx, today));
+    const question = await destiny.transaction(tx => destiny.question(tx, today, viewer));
     const otherDay = await prisma.destinyDay.upsert({
-      where: { day: yesterday }, update: { questionId: question.questionId, text: question.text },
+      where: { day_questionSlot: { day: yesterday, questionSlot: 0 } },
+      update: { questionId: question.questionId, text: question.text },
       create: { day: yesterday, questionId: question.questionId, text: question.text },
     });
     await Promise.all(ids.map(id => prisma.user.create({ data: {
       id, profile: { create: { displayName: 'Test user' } },
     } })));
+    await prisma.mute.create({data:{muterId:muted,mutedId:viewer}});
     await prisma.block.create({ data: { blockerId: blocked, blockedId: viewer } });
     await prisma.connection.create({ data: { userAId: connected, userBId: viewer } });
     await prisma.destinyAnswer.createMany({
-      data: [eligible, blocked, connected, expired].map((userId, index) => ({
+      data: [eligible, blocked, connected, expired, muted].map((userId, index) => ({
         userId, day: otherDay.day, text: 'Older answer ' + index,
         expiresAt: new Date(Date.now() + (userId === expired ? -1 : DAY_MS)),
       })),
     });
-    const result = await destiny.submit(viewer, today, 'Today?s answer');
+    const previousQuestions = (await destiny.today(viewer)).previousQuestions;
+    await destiny.submit(viewer,today,'Today?s answer',previousQuestions[0]?.questionId);
+    await processEmbeddings();
+    const result = await destiny.today(viewer);
     expect(result.entry).toMatchObject({ status: 'matched', strangerAnswer: 'Older answer 0' });
     expect((await destiny.history(expired)).entries[0].status).toBe('expired');
-    const nextDay = await destiny.transaction(tx => destiny.question(tx, new Date(+today + DAY_MS)));
-    expect(nextDay.questionId).not.toBe(question.questionId);
+    const latest = await prisma.destinyDay.findFirstOrThrow({ orderBy: { day: 'desc' } });
+    const nextDay = new Date(+latest.day + DAY_MS);
+    const pool = await destiny.transaction(tx => destiny.ensureDailyPool(tx, nextDay));
+    expect(new Set(pool.map(item => item.questionId)).size).toBe(3);
+    expect(pool.map(item => item.questionId)).not.toContain(question.questionId);
+    const assignments = await destiny.transaction(async tx =>
+      Promise.all(Array.from({ length: 30 }, (_, index) => destiny.question(tx, nextDay, 'viewer-' + index))));
+    expect(new Set(assignments.map(item => item.questionId)).size).toBeGreaterThan(1);
+    expect(await destiny.transaction(tx => destiny.question(tx, nextDay, 'viewer-0'))).toEqual(assignments[0]);
     await prisma.user.deleteMany({ where: { id: { in: ids } } });
   });
 
