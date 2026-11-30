@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "മനസ്സിലുള്ളത് പങ്കിടൂ",
+  "destiny.feelingPrompt": "ഇപ്പോൾ നിങ്ങൾക്ക് എന്താണ് തോന്നുന്നത്?",
+  "destiny.namedMatch": "അഭിനന്ദനങ്ങൾ! {name} എന്നയാളുമായി നിങ്ങൾക്ക് പൊരുത്തം കണ്ടെത്തി.",
+  "destiny.answerSimilarity": "മറുപടികളുടെ സാമ്യം: {score}",
   "translation.originalLanguage": "മൂലപാഠം ഏത് ഭാഷയിലാണ്?",
   "translation.otherLanguage": "മറ്റൊരു ഭാഷ",
   "tabs.universe": "പ്രപഞ്ചം",

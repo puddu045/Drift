@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 
 type Question = { id: string; text: string; category: string; enabled: boolean };
 type Overview = {
+  testAccounts?: { userId: string; displayName: string }[];
   questions: Question[];
   schedule: { day: string; questionId: string }[];
   settings: { enabled:boolean;expiryDays:number;semantic:boolean;budget:number;minutes:number[];thresholds:number[] };
@@ -33,6 +34,9 @@ export default function DestinyPage() {
   const [categoryName, setCategoryName] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [testUsers, setTestUsers] = useState<string[]>([]);
+  const [testQuestion, setTestQuestion] = useState('');
+  const [testResult, setTestResult] = useState('');
 
   const load = useCallback(async () => {
     const result = await api.get<Overview>('/admin/destiny');
@@ -64,6 +68,26 @@ export default function DestinyPage() {
     <Link className="text-sm underline" href="/reports?target=destiny_answer">Review reported answers</Link>
     {error && <p role="alert" className="text-red-700">{error}</p>}
     {!data ? <p>{error ? 'Destiny is unavailable.' : 'Loading…'}</p> : <>
+      {!!data.testAccounts?.length && <form className={panel} onSubmit={event => void save(event, async () => {
+        setTestResult('');
+        if (!window.confirm("Replace today's answers and test matches for the selected accounts?")) return;
+        await api.post('/admin/destiny/test-round', { userIds: testUsers, questionId: testQuestion });
+        setTestResult('The selected accounts can answer the question now.');
+      })}>
+        <h2 className="font-semibold">Start a Destiny test round</h2>
+        <p className="text-sm text-slate-600">Choose testers and a shared question. Starting a round clears their answers for today. Select both people to reset an existing test match. Connections and chats are kept.</p>
+        <fieldset><legend>Test accounts</legend>{data.testAccounts.map(user =>
+          <label key={user.userId} className="block"><input type="checkbox" checked={testUsers.includes(user.userId)}
+            onChange={e => { setTestResult(''); setTestUsers(e.target.checked ? [...testUsers, user.userId] : testUsers.filter(id => id !== user.userId)); }} /> {user.displayName} <small>({user.userId.slice(-8)})</small></label>
+        )}</fieldset>
+        <label className="block">Question <select className={field + ' max-w-full'} required value={testQuestion}
+          onChange={e => { setTestQuestion(e.target.value); setTestResult(''); }}>
+          <option value="">Choose a question</option>
+          {data.questions.filter(q => q.enabled).map(q => <option key={q.id} value={q.id}>{q.text}</option>)}
+        </select></label>
+        <button className={action} disabled={saving || !testUsers.length || !testQuestion}>Start test round</button>
+        {testResult && <p role="status">{testResult}</p>}
+      </form>}
       <section className={panel}>
         <h2 className="font-semibold">Participation</h2>
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">

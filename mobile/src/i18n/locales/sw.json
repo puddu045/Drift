@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "Shiriki hisia zako",
+  "destiny.feelingPrompt": "Unajisikiaje sasa hivi?",
+  "destiny.namedMatch": "Hongera! Umeunganishwa na {name}.",
+  "destiny.answerSimilarity": "Ufanano wa majibu: {score}",
   "translation.originalLanguage": "Maandishi ya awali yako katika lugha gani?",
   "translation.otherLanguage": "Lugha nyingine",
   "tabs.universe": "Ulimwengu",

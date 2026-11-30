@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "உணர்வைப் பகிருங்கள்",
+  "destiny.feelingPrompt": "இப்போது எப்படி உணர்கிறீர்கள்?",
+  "destiny.namedMatch": "வாழ்த்துகள்! உங்களுக்கும் {name} அவர்களுக்கும் பொருத்தம் கிடைத்துள்ளது.",
+  "destiny.answerSimilarity": "பதில்களின் ஒற்றுமை: {score}",
   "translation.originalLanguage": "மூல உரை எந்த மொழியில் உள்ளது?",
   "translation.otherLanguage": "வேறொரு மொழி",
   "tabs.universe": "பிரபஞ்சம்",

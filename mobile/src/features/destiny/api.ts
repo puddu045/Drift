@@ -2,6 +2,8 @@ import { requestTranslation } from '@/lib/requestTranslation';
 import { api } from '@/lib/api';
 
 export type Encounter = {
+  mode?: 'question' | 'feeling';
+  similarity?: number | null;
   day: string;
   expiresAt: string;
   question: string;
@@ -13,6 +15,7 @@ export type Encounter = {
   profile: { id: string; name: string; photoUrl: string | null; conversationId: string | null } | null;
 };
 export type DailyDestiny = {
+  supportsFeelings?: boolean;
   day: string;
   question: string;
   nextQuestionAt: string;
@@ -24,8 +27,8 @@ export type DailyDestiny = {
 export type DestinyField = 'question' | 'own' | 'stranger';
 
 export const getTodayDestiny = () => api.get<DailyDestiny>('/destiny/today');
-export const submitDestiny = (day: string, answer: string, previousQuestionId?:string) =>
-  api.post<DailyDestiny>('/destiny/answers', { day: day.slice(0, 10), answer, previousQuestionId });
+export const submitDestiny = (day: string, answer: string, previousQuestionId?:string, mode: 'question' | 'feeling' = 'question') =>
+  api.post<DailyDestiny>('/destiny/answers', { day: day.slice(0, 10), answer, previousQuestionId, mode });
 export const getEncounter = (id: string) => api.get<Encounter>(`/destiny/encounters/${id}`);
 export const decideEncounter = (id: string, connect: boolean) =>
   api.post<Encounter>(`/destiny/encounters/${id}/decision`, { connect });

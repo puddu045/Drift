@@ -64,12 +64,15 @@ const REPORT_REASON_KEYS: Record<string, 'reportReason.spam' | 'reportReason.har
 
 export function DestinyScreen() {
   const userId = useSession().session?.user.id;
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const router = useRouter();
   const params = useLocalSearchParams<{ encounterId?: string }>();
   const [fonts] = useFonts({ PlayfairDisplay_400Regular_Italic });
   const [today, setToday] = useState(() => userId ? cachedDestiny(userId) : undefined);
   const [input, setInput] = useState('');
+  const [feeling, setFeeling] = useState(false);
+  const [feelingDraft, setFeelingDraft] = useState('');
+  const draft = feeling ? feelingDraft : input;
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<Encounter[] | null>(null);
@@ -93,6 +96,8 @@ export function DestinyScreen() {
       setPreviousQuestion(undefined);
       setShowEarlier(false);
       setInput('');
+      setFeeling(false);
+      setFeelingDraft('');
       formDay.current = value.day;
     }
     setToday(value);
@@ -154,6 +159,14 @@ export function DestinyScreen() {
   useEffect(() => {
     if (!userId) return;
     return onRealtimeEvent<{ encounterId?: string; event?: string }>(REALTIME_EVENTS.destinyChanged, event => {
+      if (event.event === 'test_reset') {
+        formDay.current = undefined;
+        setSelected(null);
+        setHistory(null);
+        setReportKey(undefined);
+        setReportedKey(undefined);
+        setTranslationState({ values: {} });
+      }
       refresh(true);
       if (event.event === 'connected') void preloadInbox(userId, true).catch(() => {});
       if (event.encounterId) {
@@ -249,9 +262,10 @@ export function DestinyScreen() {
         </View>
         <View style={[{ gap }, (centerDailyForm || (!browsing && entry?.status === 'waiting')) && styles.centerContent]}>
           {!browsing && <Stars size={Math.round(25 + 6 * room)} />}
-          <Text style={[styles.title, quote, { fontSize: Math.round(23 + 3 * room) }]}>{browsing ? t('destiny.historyTitle') : t('destiny.heroTitle')}</Text>
-          {!browsing && !selected && <Text style={[styles.heading, { lineHeight: Math.round(21 + 3 * room) }]}>{t('destiny.tagline')}</Text>}
-          {!browsing && !selected && <Text style={styles.muted}>{t('destiny.taglineSub')}</Text>}
+          <Text style={[styles.title, quote, { fontSize: Math.round(23 + 3 * room) }]}>{browsing ? t('destiny.historyTitle')
+            : t((entry ? entry.mode === 'feeling' : feeling) ? 'destiny.title' : 'destiny.heroTitle')}</Text>
+          {!browsing && !selected && !entry?.profile && <Text style={[styles.heading, { lineHeight: Math.round(21 + 3 * room) }]}>{t('destiny.tagline')}</Text>}
+          {!browsing && !selected && !entry?.profile && <Text style={styles.muted}>{t('destiny.taglineSub')}</Text>}
           {!!error && <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
           {browsing && <>
             {today && <View style={styles.profile}>
@@ -268,30 +282,37 @@ export function DestinyScreen() {
               else setSelected(item);
             }}>
               <Text style={styles.muted}>{new Date(item.day).toLocaleDateString(undefined, { timeZone: 'UTC' })} · {t(STATUS_LABEL_KEYS[item.status])}</Text>
-              <Text style={styles.text}>{item.question}</Text>
+              <Text style={styles.text}>{item.mode === 'feeling' ? t('destiny.feelingPrompt') : item.question}</Text>
             </Pressable>)}
             {!!nextBefore && <Button label={t('destiny.loadMore')} variant="secondary" disabled={busy} onPress={() => void loadHistory(nextBefore)} />}
           </>}
           {!browsing && !entry && !today && !error && <ActivityIndicator color="white" />}
           {!browsing && !entry && !today && !!error && <Button label={t('destiny.tryAgain')} variant="secondary" onPress={() => refresh(true)} />}
           {!browsing && !entry && today && <>
+            {today.supportsFeelings && today.acceptingAnswers && <View style={styles.actions}>
+              {[false, true].map(value => <Pressable key={String(value)} accessibilityRole="button" disabled={busy}
+                accessibilityState={{ selected: value === feeling }} onPress={() => setFeeling(value)}
+                style={[styles.modeButton, value === feeling && styles.modeSelected]}>
+                <Text style={styles.muted}>{value ? t('destiny.shareFeeling') : t('destiny.todaysQuestion')}</Text>
+              </Pressable>)}
+            </View>}
             <View style={[styles.glass, { padding: Math.round(12 + 4 * room), gap: Math.round(5 + 4 * room) }]}>
-              <Text style={styles.muted}>{previousQuestion ? t('destiny.previousQuestion') : t('destiny.todaysQuestion')}</Text>
-              <Text style={[styles.question, quote, { lineHeight: Math.round(26 + 4 * room) }]}>{translations.question ?? previousQuestion?.text ?? today.question}</Text>
-              {translationControl('question')}
+              {!feeling && previousQuestion && <Text style={styles.muted}>{t('destiny.previousQuestion')}</Text>}
+              <Text style={[styles.question, quote, { lineHeight: Math.round(26 + 4 * room) }]}>{feeling ? t('destiny.feelingPrompt') : translations.question ?? previousQuestion?.text ?? today.question}</Text>
+              {!feeling && translationControl('question')}
               {today.acceptingAnswers && <>
-                <TextInput ref={answerInput} value={input} onChangeText={setInput} multiline maxLength={250}
+                <TextInput ref={answerInput} value={draft} onChangeText={feeling ? setFeelingDraft : setInput} multiline maxLength={250}
                   style={[styles.input, { height: Math.round(68 + 28 * room) }]}
                   accessibilityLabel={t('destiny.yourAnswer')} placeholder={t('destiny.answerPlaceholder')} placeholderTextColor="#E4DDED" />
-                <Text style={styles.counter}>{input.length} / 250</Text>
+                <Text style={styles.counter}>{draft.length} / 250</Text>
               </>}
             </View>
             {today.acceptingAnswers ? <>
-              <Button label={t('destiny.submit')} variant="secondary" disabled={busy || !input.trim()}
-                onPress={() => void act(async () => { applyToday(await submitDestiny(today.day, input.trim(), previousQuestion?.questionId)); setInput(''); })} />
+              <Button label={t('destiny.submit')} variant="secondary" disabled={busy || !draft.trim()}
+                onPress={() => void act(async () => { applyToday(await submitDestiny(today.day, draft.trim(), feeling ? undefined : previousQuestion?.questionId, feeling ? 'feeling' : 'question')); setInput(''); setFeelingDraft(''); })} />
               <Text style={styles.muted}>{t('destiny.answersRevealed')}</Text>
             </> : <Text style={styles.muted}>{t('destiny.paused')}</Text>}
-            {today.acceptingAnswers && !input && (!!today.previousQuestions?.length || previousQuestion) && <>
+            {today.acceptingAnswers && !feeling && !input && (!!today.previousQuestions?.length || previousQuestion) && <>
               <Text accessibilityRole="button" style={styles.link}
                 accessibilityState={{expanded:showEarlier}}
                 onPress={()=>setShowEarlier(value=>!value)}>{t('destiny.previousQuestions')}</Text>
@@ -304,34 +325,33 @@ export function DestinyScreen() {
             </>}
           </>}
           {!browsing && entry && <>
-            <Text accessibilityLiveRegion="polite" style={styles.heading}>{t(STATUS_COPY_KEYS[entry.status])}</Text>
-            {entry.profile && <View style={styles.glass}>
-              <Pressable style={styles.profile} accessibilityRole="button" onPress={() =>
-                router.push({ pathname: '/profiles/[userId]', params: { userId: entry.profile!.id } })}>
-                <Avatar size={40} name={entry.profile.name} photoUrl={entry.profile.photoUrl} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.text}>{entry.profile.name}</Text>
-                  <Text style={styles.profileLink}>{t('thought.viewProfile')}</Text>
-                </View>
-                <Ionicons name="chevron-forward" color="white" size={20} />
-              </Pressable>
-              {!!entry.profile.conversationId && <Button label={t('destiny.openChat')} variant="secondary" onPress={() => router.push({
-                pathname: '/(tabs)/connections/[conversationId]', params: { conversationId: entry.profile!.conversationId! },
-              })} />}
-            </View>}
+            <Text accessibilityLiveRegion="polite" style={styles.heading}>{entry.status === 'matched' && entry.profile
+              ? t('destiny.namedMatch').replace('{name}', () => entry.profile!.name) : t(STATUS_COPY_KEYS[entry.status])}</Text>
+            {entry.profile && entry.similarity != null && <Text style={styles.muted}>
+              {t('destiny.answerSimilarity').replace('{score}', entry.similarity.toLocaleString(locale, { style: 'percent', maximumFractionDigits: 0 }))}
+            </Text>}
             <View style={styles.glass}>
-              <Text style={[styles.question, quote]}>{translations.question ?? entry.question}</Text>
-              {!!entry.encounterId && translationControl('question', entry.encounterId)}
+              <Text style={[styles.question, quote]}>{entry.mode === 'feeling' ? t('destiny.feelingPrompt') : translations.question ?? entry.question}</Text>
+              {entry.mode !== 'feeling' && !!entry.encounterId && translationControl('question', entry.encounterId)}
               <Text style={styles.section}>{t('destiny.yourAnswer')}</Text>
               <Text style={styles.text}>{entry.answer}</Text>
               {!!entry.encounterId && !!entry.strangerAnswer && <>
                 <View style={styles.stranger}>
-                  <Text style={styles.section}>{t('destiny.theirAnswer')}</Text>
+                  {entry.profile ? <Pressable style={styles.profile} accessibilityRole="button"
+                    accessibilityLabel={entry.profile.name + ', ' + t('thought.viewProfile')}
+                    onPress={() => router.push({ pathname: '/profiles/[userId]', params: { userId: entry.profile!.id } })}>
+                    <Avatar size={44} name={entry.profile.name} photoUrl={entry.profile.photoUrl} />
+                    <Text style={[styles.section, { flexShrink: 1 }]}>{entry.profile.name}</Text>
+                    <Ionicons name="chevron-forward" color="white" size={16} />
+                  </Pressable> : <Text style={styles.section}>{t('destiny.theirAnswer')}</Text>}
                   <Text style={styles.text}>{translations.stranger ?? entry.strangerAnswer}</Text>
                   {translationControl('stranger', entry.encounterId)}
                 </View>
               </>}
             </View>
+            {!!entry.profile?.conversationId && <Button label={t('destiny.openChat')} variant="secondary" onPress={() => router.push({
+              pathname: '/(tabs)/connections/[conversationId]', params: { conversationId: entry.profile!.conversationId! },
+            })} />}
             {entry.status === 'matched' && !!entry.encounterId && <>
               {entry.choseConnect ? <Text style={styles.muted}>{t('destiny.choicePrivate')}</Text> :
                 <View style={styles.actions}>
@@ -362,7 +382,8 @@ export function DestinyScreen() {
 
 const styles = StyleSheet.create({
   content: { flexGrow: 1, width: '100%', maxWidth: 540, alignSelf: 'center', paddingHorizontal: spacing.lg },
-  profileLink: { color: 'white', textDecorationLine: 'underline' },
+  modeButton: { minHeight: 44, paddingHorizontal: 14, paddingVertical: 8, justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)' },
+  modeSelected: { backgroundColor: 'rgba(27,21,54,0.65)', borderColor: '#FFF4DE' },
   centerContent: { flexGrow: 1, justifyContent: 'center' },
   toolbar: { height: 46, alignItems: 'flex-start' },
   icon: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },

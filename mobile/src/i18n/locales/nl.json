@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "Deel een gevoel",
+  "destiny.feelingPrompt": "Hoe voel je je op dit moment?",
+  "destiny.namedMatch": "Gefeliciteerd! Je hebt een match met {name}.",
+  "destiny.answerSimilarity": "Overeenkomst tussen antwoorden: {score}",
   "translation.originalLanguage": "In welke taal is de oorspronkelijke tekst?",
   "translation.otherLanguage": "Een andere taal",
   "tabs.universe": "Universum",

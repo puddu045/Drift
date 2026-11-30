@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "मन की बात कहें",
+  "destiny.feelingPrompt": "अभी आप कैसा महसूस कर रहे हैं?",
+  "destiny.namedMatch": "बधाई हो! आपका मैच {name} से हुआ है।",
+  "destiny.answerSimilarity": "जवाबों में समानता: {score}",
   "translation.originalLanguage": "मूल टेक्स्ट किस भाषा में है?",
   "translation.otherLanguage": "कोई दूसरी भाषा",
   "tabs.universe": "ब्रह्मांड",

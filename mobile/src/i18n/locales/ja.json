@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "気持ちを共有する",
+  "destiny.feelingPrompt": "今、どんな気持ちですか？",
+  "destiny.namedMatch": "おめでとうございます！{name}さんとマッチしました。",
+  "destiny.answerSimilarity": "回答の類似度：{score}",
   "translation.originalLanguage": "原文は何語ですか？",
   "translation.otherLanguage": "その他の言語",
   "tabs.universe": "ユニバース",

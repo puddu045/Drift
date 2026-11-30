@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "Podziel się uczuciem",
+  "destiny.feelingPrompt": "Jak się teraz czujesz?",
+  "destiny.namedMatch": "Gratulacje! Masz dopasowanie z osobą o imieniu {name}.",
+  "destiny.answerSimilarity": "Podobieństwo odpowiedzi: {score}",
   "translation.originalLanguage": "W jakim języku jest oryginalny tekst?",
   "translation.otherLanguage": "Inny język",
   "tabs.universe": "Wszechświat",

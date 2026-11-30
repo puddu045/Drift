@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "แบ่งปันความรู้สึก",
+  "destiny.feelingPrompt": "ตอนนี้คุณรู้สึกอย่างไรบ้าง",
+  "destiny.namedMatch": "ยินดีด้วย! คุณจับคู่กับ {name} แล้ว",
+  "destiny.answerSimilarity": "ความคล้ายกันของคำตอบ: {score}",
   "translation.originalLanguage": "ข้อความต้นฉบับเป็นภาษาอะไร",
   "translation.otherLanguage": "ภาษาอื่น",
   "tabs.universe": "จักรวาล",

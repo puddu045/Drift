@@ -332,6 +332,58 @@ describe('Destiny (e2e)', () => {
     try { await jobs.run(); } finally { delete process.env.DESTINY_SEMANTIC_MATCHING_ENABLED; }
   }
 
+  it('lets an admin restart selected testers on a shared question and protects other participants', async () => {
+    const ids = [randomUUID(), randomUUID()];
+    const admin = signTestToken(randomUUID(), { role: 'admin' });
+    const server = app.getHttpServer();
+    const prisma = app.get((await import('../src/prisma/prisma.service.js')).PrismaService);
+    const questions = await prisma.destinyQuestion.findMany({ where: { enabled: true }, take: 2 });
+    const reset = (token: string, users = ids, question = questions[0]) =>
+      request(server).post('/admin/destiny/test-round').set('Authorization', 'Bearer ' + token)
+        .send({ userIds: users, questionId: question.id });
+    const prior = process.env.DESTINY_TEST_USER_IDS;
+    try {
+      delete process.env.DESTINY_TEST_USER_IDS;
+      await reset(admin).expect(404);
+      process.env.DESTINY_TEST_USER_IDS = ids.join(',');
+      await reset(signTestToken(ids[0])).expect(403);
+      await reset(admin, [randomUUID()]).expect(404);
+      for (const id of ids) await request(server).patch('/profiles/me').set('Authorization', 'Bearer ' + signTestToken(id))
+        .send({ displayName: 'Destiny tester' }).expect(200);
+      await reset(admin).expect(201);
+      const daily = (id: string) => request(server).get('/destiny/today').set('Authorization', 'Bearer ' + signTestToken(id)).expect(200);
+      const answer = async (id: string, question: string, mode: 'question' | 'feeling' = 'question') => {
+        const { body } = await daily(id);
+        expect(body).toMatchObject({ entry: null, question });
+        return request(server).post('/destiny/answers').set('Authorization', 'Bearer ' + signTestToken(id))
+          .send({ day: body.day.slice(0, 10), answer: 'Taking a quiet walk.', mode }).expect(201);
+      };
+      for (const id of ids) await answer(id, questions[0].text);
+      await processEmbeddings();
+      expect((await daily(ids[0])).body.entry.status).toBe('matched');
+      await reset(admin, [ids[0]], questions[1]).expect(409);
+      await reset(admin, ids, questions[1]).expect(201);
+      for (const id of ids) await answer(id, questions[1].text);
+      await processEmbeddings();
+      expect((await daily(ids[1])).body.entry.status).toBe('matched');
+      await reset(admin).expect(201);
+      await answer(ids[0], questions[0].text, 'feeling');
+      await answer(ids[1], questions[0].text);
+      await processEmbeddings();
+      expect((await daily(ids[0])).body.entry).toMatchObject({ mode: 'feeling', status: 'waiting', similarity: null });
+      expect((await daily(ids[1])).body.entry).toMatchObject({ mode: 'question', status: 'waiting' });
+      await reset(admin, [ids[1]]).expect(201);
+      await answer(ids[1], questions[0].text, 'feeling');
+      await processEmbeddings();
+      expect((await daily(ids[0])).body.entry).toMatchObject({
+        mode: 'feeling', status: 'matched', similarity: 1, profile: { id: ids[1] },
+      });
+    } finally {
+      if (prior === undefined) delete process.env.DESTINY_TEST_USER_IDS;
+      else process.env.DESTINY_TEST_USER_IDS = prior;
+    }
+  });
+
   it('matches users with a shared prompt, deduplicates simultaneous answers and shows the matched profile and unlocks chat after mutual consent', async () => {
     const getDaily = (token: string) => request(app.getHttpServer()).get('/destiny/today').set('Authorization', `Bearer ${token}`).expect(200);
     const candidates = await Promise.all(Array.from({ length: 4 }, async () => {

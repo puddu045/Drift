@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "Μοιράσου ένα συναίσθημα",
+  "destiny.feelingPrompt": "Πώς νιώθεις αυτή τη στιγμή;",
+  "destiny.namedMatch": "Συγχαρητήρια! Βρέθηκε ταίρι για σένα: {name}.",
+  "destiny.answerSimilarity": "Ομοιότητα απαντήσεων: {score}",
   "translation.originalLanguage": "Σε ποια γλώσσα είναι το αρχικό κείμενο;",
   "translation.otherLanguage": "Άλλη γλώσσα",
   "tabs.universe": "Σύμπαν",

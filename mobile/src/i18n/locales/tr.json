@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "Bir duygu paylaş",
+  "destiny.feelingPrompt": "Şu anda nasıl hissediyorsun?",
+  "destiny.namedMatch": "Tebrikler! {name} ile eşleştin.",
+  "destiny.answerSimilarity": "Yanıt benzerliği: {score}",
   "translation.originalLanguage": "Orijinal metin hangi dilde?",
   "translation.otherLanguage": "Başka bir dil",
   "tabs.universe": "Evren",

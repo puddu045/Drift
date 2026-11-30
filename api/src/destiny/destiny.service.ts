@@ -17,6 +17,7 @@ import {
   threshold,
 } from './embeddings.js';
 import { createHash } from 'node:crypto';
+import { destinyTestAccounts } from './test-accounts.js';
 import { oppositeStances } from './answer-context.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service.js';
@@ -25,6 +26,7 @@ import { TranslationService } from '../translation/translation.service.js';
 
 export const DAY_MS = 86_400_000;
 const DAILY_QUESTION_COUNT = 3;
+export const FEELINGS_QUESTION_ID = '2c81bdb5-c33e-44ce-b9b9-d8fcedfeec72';
 export function utcDay(now: Date) {
   return new Date(Math.floor(now.getTime() / DAY_MS) * DAY_MS);
 }
@@ -75,7 +77,7 @@ export class DestinyService {
       ? [question]
       : await tx.$queryRaw<{ id: string; text: string }[]>`
       SELECT q.id, q.text FROM destiny_questions q
-      LEFT JOIN destiny_days d ON d."questionId" = q.id
+      LEFT JOIN destiny_days d ON d."questionId" = q.id AND d."questionSlot" >= 0
       WHERE q.enabled GROUP BY q.id
       ORDER BY MAX(d.day) NULLS FIRST, random()
       LIMIT ${DAILY_QUESTION_COUNT}
@@ -105,7 +107,15 @@ export class DestinyService {
     return pool[hash.readUInt32BE(0) % pool.length];
   }
 
+  private async testQuestion(tx: Prisma.TransactionClient, day: Date, userId: string) {
+    if (!destinyTestAccounts().includes(userId)) return;
+    const round = await tx.destinyTestRound.findUnique({ where: { userId }, include: { question: true } });
+    if (round && +round.day === +day) return round.question;
+  }
+
   async question(tx: Prisma.TransactionClient, day: Date, userId: string) {
+    const override = await this.testQuestion(tx, day, userId);
+    if (override) return override;
     return this.pickQuestion(await this.ensureDailyPool(tx, day), userId, day);
   }
 
@@ -167,6 +177,7 @@ export class DestinyService {
     day: Date,
   ) {
     const excluded = await this.exclusions(tx, userId);
+    const candidates = this.candidateUsers(userId, excluded);
     const since = new Date(+day - 7 * DAY_MS);
     const answered = await tx.destinyAnswer.findMany({
       where: { userId, day: { gte: since } },
@@ -181,7 +192,7 @@ export class DestinyService {
         } } },
         answers: {
           some: {
-            userId: { notIn: [...excluded] },
+            userId: candidates,
             encounterId: null,
             hiddenAt: null,
             expiresAt: { gt: new Date() },
@@ -203,6 +214,13 @@ export class DestinyService {
     return rows;
   }
 
+  private candidateUsers(userId: string, excluded: Set<string>) {
+    const testers = destinyTestAccounts();
+    return testers.includes(userId)
+      ? { in: testers, notIn: [...excluded] }
+      : { notIn: [...excluded, ...testers] };
+  }
+
   async today(userId: string) {
     await this.flags.assertNotDisabled(
       'destiny_disabled',
@@ -216,6 +234,7 @@ export class DestinyService {
     const pool = own ? [] : await this.dailyPool(this.prisma, day);
     const assigned =
       own?.daily ??
+      await this.testQuestion(this.prisma, day, userId) ??
       (pool.length
         ? this.pickQuestion(pool, userId, day)
         : await this.transaction((tx) => this.question(tx, day, userId)));
@@ -237,6 +256,7 @@ export class DestinyService {
       nextQuestionAt: new Date(day.getTime() + DAY_MS).toISOString(),
       notifyDestiny: preferences?.notifyDestiny ?? false,
       acceptingAnswers: settings?.enabled ?? true,
+      supportsFeelings: true,
       entry: own ? await this.present(userId, own) : null,
     };
   }
@@ -246,6 +266,7 @@ export class DestinyService {
     day: Date,
     text: string,
     previousQuestionId?: string,
+    mode: 'question' | 'feeling' = 'question',
   ) {
     await this.flags.assertNotDisabled(
       'destiny_disabled',
@@ -271,15 +292,22 @@ export class DestinyService {
       });
       if (settings?.enabled === false)
         throw new ForbiddenException('Destiny participation is paused.');
-      let question = await this.question(tx, day, userId);
-      if (previousQuestionId) {
-        const selected = (await this.previousQuestions(tx, userId, day)).find(
+      let selected: { questionId: string; text: string } | undefined;
+      if (mode === 'feeling') {
+        if (previousQuestionId) throw new BadRequestException('Choose a question or a feeling.');
+        const prompt = await tx.destinyQuestion.findUniqueOrThrow({ where: { id: FEELINGS_QUESTION_ID } });
+        selected = { questionId: prompt.id, text: prompt.text };
+      } else if (previousQuestionId) {
+        selected = (await this.previousQuestions(tx, userId, day)).find(
           (q) => q.questionId === previousQuestionId,
         );
         if (!selected)
           throw new ConflictException(
             'That earlier question is no longer available.',
           );
+      }
+      let question;
+      if (selected) {
         const existing = await tx.destinyDay.findFirst({
           where: { day, questionId: selected.questionId, text: selected.text },
         });
@@ -296,7 +324,7 @@ export class DestinyService {
               questionSlot: Math.min(0, lowest._min.questionSlot ?? 0) - 1,
             },
           }));
-      }
+      } else question = await this.question(tx, day, userId);
       await tx.destinyAnswer.create({
         data: {
           day,
@@ -355,7 +383,7 @@ export class DestinyService {
           hiddenAt: null,
           expiresAt: { gt: now },
           daily: { questionId: question.questionId, text: question.text },
-          userId: { notIn: [...excluded] },
+          userId: this.candidateUsers(userId, excluded),
           user: {
             status: 'active',
             deletedAt: null,
@@ -502,6 +530,9 @@ export class DestinyService {
       expiresAt: own.expiresAt,
       day: own.day,
       question: own.daily.text,
+      mode: own.daily.questionId === FEELINGS_QUESTION_ID ? 'feeling' : 'question',
+      similarity: available && !own.hiddenAt && (status === 'matched' || status === 'connected')
+        ? encounter?.similarity ?? null : null,
       answer: own.text,
       status,
       encounterId: encounter?.id ?? null,

@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "Chia sẻ cảm xúc",
+  "destiny.feelingPrompt": "Lúc này bạn cảm thấy thế nào?",
+  "destiny.namedMatch": "Chúc mừng! Bạn đã được ghép đôi với {name}.",
+  "destiny.answerSimilarity": "Độ tương đồng giữa các câu trả lời: {score}",
   "translation.originalLanguage": "Văn bản gốc viết bằng ngôn ngữ nào?",
   "translation.otherLanguage": "Ngôn ngữ khác",
   "tabs.universe": "Vũ trụ",

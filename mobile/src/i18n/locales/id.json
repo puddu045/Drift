@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "Bagikan perasaan",
+  "destiny.feelingPrompt": "Apa yang kamu rasakan saat ini?",
+  "destiny.namedMatch": "Selamat! Kamu cocok dengan {name}.",
+  "destiny.answerSimilarity": "Kemiripan jawaban: {score}",
   "translation.originalLanguage": "Apa bahasa teks aslinya?",
   "translation.otherLanguage": "Bahasa lain",
   "tabs.universe": "Semesta",

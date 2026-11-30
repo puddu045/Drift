@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "감정 나누기",
+  "destiny.feelingPrompt": "지금 어떤 기분인가요?",
+  "destiny.namedMatch": "축하해요! {name}님과 매칭되었어요.",
+  "destiny.answerSimilarity": "답변 유사도: {score}",
   "translation.originalLanguage": "원문은 어떤 언어인가요?",
   "translation.otherLanguage": "다른 언어",
   "tabs.universe": "우주",

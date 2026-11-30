@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "Поделиться чувством",
+  "destiny.feelingPrompt": "Что вы сейчас чувствуете?",
+  "destiny.namedMatch": "Поздравляем! Ваша пара — {name}.",
+  "destiny.answerSimilarity": "Сходство ответов: {score}",
   "translation.originalLanguage": "На каком языке исходный текст?",
   "translation.otherLanguage": "Другой язык",
   "tabs.universe": "Вселенная",

@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "Kongsi perasaan",
+  "destiny.feelingPrompt": "Apakah perasaan anda sekarang?",
+  "destiny.namedMatch": "Tahniah! Anda dipadankan dengan {name}.",
+  "destiny.answerSimilarity": "Persamaan jawapan: {score}",
   "translation.originalLanguage": "Apakah bahasa teks asal?",
   "translation.otherLanguage": "Bahasa lain",
   "tabs.universe": "Alam Semesta",

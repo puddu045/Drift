@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "మీ భావాన్ని పంచుకోండి",
+  "destiny.feelingPrompt": "ప్రస్తుతం మీకు ఎలా అనిపిస్తోంది?",
+  "destiny.namedMatch": "అభినందనలు! మీకు {name}తో మ్యాచ్ కుదిరింది.",
+  "destiny.answerSimilarity": "సమాధానాల మధ్య పోలిక: {score}",
   "translation.originalLanguage": "అసలు వచనం ఏ భాషలో ఉంది?",
   "translation.otherLanguage": "వేరే భాష",
   "tabs.universe": "విశ్వం",

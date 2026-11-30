@@ -128,6 +128,7 @@ model User {
   moderationActions ModerationAction[] @relation("ModerationActionsTaken")
 
   destinyAnswers DestinyAnswer[]
+  destinyTestRound DestinyTestRound?
   destinyEvents DestinyEvent[]
   destinyAssignments DestinyAssignment[]
   auditLogs          AuditLog[]
@@ -552,9 +553,19 @@ model DestinyDay {
   text String
   question DestinyQuestion @relation(fields: [questionId], references: [id])
   answers DestinyAnswer[]
+  testRounds DestinyTestRound[]
   @@id([day, questionSlot])
   @@index([questionId, day])
   @@map("destiny_days")
+}
+
+model DestinyTestRound {
+  userId String @id @db.Uuid
+  day DateTime @db.Date
+  questionSlot Int
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question DestinyDay @relation(fields: [day, questionSlot], references: [day, questionSlot], onDelete: Cascade)
+  @@map("destiny_test_rounds")
 }
 
 model DestinySchedule {

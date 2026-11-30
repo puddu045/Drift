@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "भावना व्यक्त करा",
+  "destiny.feelingPrompt": "आत्ता तुम्हाला कसं वाटतंय?",
+  "destiny.namedMatch": "अभिनंदन! तुमची जोडी {name} यांच्याशी जुळली आहे.",
+  "destiny.answerSimilarity": "उत्तरांमधील साम्य: {score}",
   "translation.originalLanguage": "मूळ मजकूर कोणत्या भाषेत आहे?",
   "translation.otherLanguage": "दुसरी भाषा",
   "tabs.universe": "विश्व",

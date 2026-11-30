@@ -94,7 +94,7 @@ export class DestinyWorker implements OnModuleInit, OnModuleDestroy {
         });
         const delivered = [];
         for (const event of events) {
-          if (event.event === 'closed') {
+          if (event.event === 'closed' || event.event === 'test_reset') {
             delivered.push({
               userId: event.userId,
               type: 'closed' as const,

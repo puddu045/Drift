@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "લાગણી વ્યક્ત કરો",
+  "destiny.feelingPrompt": "અત્યારે તમને કેવું લાગે છે?",
+  "destiny.namedMatch": "અભિનંદન! તમારો મેળ {name} સાથે થયો છે.",
+  "destiny.answerSimilarity": "જવાબોમાં સમાનતા: {score}",
   "translation.originalLanguage": "મૂળ લખાણ કઈ ભાષામાં છે?",
   "translation.otherLanguage": "બીજી ભાષા",
   "tabs.universe": "બ્રહ્માંડ",

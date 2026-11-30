@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "ಭಾವನೆ ಹಂಚಿಕೊಳ್ಳಿ",
+  "destiny.feelingPrompt": "ಈಗ ನಿಮಗೆ ಹೇಗನಿಸುತ್ತಿದೆ?",
+  "destiny.namedMatch": "ಅಭಿನಂದನೆಗಳು! ನಿಮಗೆ {name} ಅವರೊಂದಿಗೆ ಹೊಂದಾಣಿಕೆ ಸಿಕ್ಕಿದೆ.",
+  "destiny.answerSimilarity": "ಉತ್ತರಗಳ ಹೋಲಿಕೆ: {score}",
   "translation.originalLanguage": "ಮೂಲ ಪಠ್ಯ ಯಾವ ಭಾಷೆಯಲ್ಲಿದೆ?",
   "translation.otherLanguage": "ಬೇರೆ ಭಾಷೆ",
   "tabs.universe": "ವಿಶ್ವ",

@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "Share a feeling",
+  "destiny.feelingPrompt": "How are you feeling right now?",
+  "destiny.namedMatch": "Congratulations! You matched with {name}.",
+  "destiny.answerSimilarity": "Answer similarity: {score}",
   "translation.originalLanguage": "What language is the original text in?",
   "translation.otherLanguage": "Another language",
   "tabs.universe": "Universe",

@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "分享心情",
+  "destiny.feelingPrompt": "你現在心情如何？",
+  "destiny.namedMatch": "恭喜！你與{name}配對成功。",
+  "destiny.answerSimilarity": "回答相似度：{score}",
   "translation.originalLanguage": "原文是什麼語言？",
   "translation.otherLanguage": "其他語言",
   "tabs.universe": "宇宙",

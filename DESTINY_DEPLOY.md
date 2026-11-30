@@ -23,6 +23,14 @@ Deploy the existing Vercel admin project with root directory `admin`. Set `NEXT_
 
 Release the mobile update through the existing Expo workflow to expose previous questions and the new encounter copy. Cloudflare credentials belong only on Render.
 
+## Temporary admin test rounds
+
+Apply the `20261130200000_destiny_test_rounds` migration and deploy the API and admin portal. On Render set `DESTINY_TEST_USER_IDS` to a comma-separated list of Supabase Authentication user UUIDs for dedicated test accounts with completed profiles. The portal reads the list from the API. Super admins and security admins can start rounds under **Destiny → Start a Destiny test round**.
+
+Select one or more testers and an enabled question, then confirm. Testers can submit again immediately. For a repeat match, select both participants. Each reset replaces their current UTC day's answers and removes the selected test encounter from their Destiny history. Earlier answers, moderation evidence, connections and chats are protected. Active testers match only with other configured testers. Matching uses the normal thresholds and embedding budget. Use unconnected accounts to test mutual acceptance.
+
+Remove `DESTINY_TEST_USER_IDS` on Render and redeploy to turn off the endpoint, hide the form and restore the regular matching pool.
+
 ## Resource use and calibration
 
 The default budget allows 100 submitted embedding inputs per UTC day, including retries. Each attempt now also makes one text-generation request. Actual usage depends on input and generated tokens, including retries. The free allowance is shared across the Cloudflare account. Admin counts attempted inputs and failures. Cloudflare's dashboard reports billed neurons. Each embedding uses about 4 KiB before database overhead, or about 8 KiB with both real-array and pgvector storage. Comparisons run locally against eligible answers to the same question. [Cloudflare pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)

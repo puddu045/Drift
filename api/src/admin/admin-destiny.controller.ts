@@ -62,6 +62,16 @@ export class AdminDestinyController {
     return this.destiny.saveQuestion(actor.id, body);
   }
 
+  @Post('test-round')
+  @Can(AdminPolicy, 'manageFeatureFlags')
+  startTestRound(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Body({ schema: z.object({ userIds: z.array(z.uuid()).min(1).max(50), questionId: z.uuid() }) })
+    body: { userIds: string[]; questionId: string },
+  ) {
+    return this.destiny.startTestRound(actor.id, [...new Set(body.userIds)], body.questionId);
+  }
+
   @Patch('questions/:id')
   @Can(AdminPolicy, 'manageFeatureFlags')
   update(

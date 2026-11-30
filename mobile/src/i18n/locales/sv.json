@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "Dela en känsla",
+  "destiny.feelingPrompt": "Hur känner du dig just nu?",
+  "destiny.namedMatch": "Grattis! Du matchade med {name}.",
+  "destiny.answerSimilarity": "Svarens likhet: {score}",
   "translation.originalLanguage": "Vilket språk är originaltexten på?",
   "translation.otherLanguage": "Ett annat språk",
   "tabs.universe": "Universum",

@@ -4,8 +4,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
-import { DAY_MS, DestinyService, utcDay } from '../destiny/destiny.service.js';
+import { DAY_MS, DestinyService, FEELINGS_QUESTION_ID, utcDay } from '../destiny/destiny.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { destinyTestAccounts } from '../destiny/test-accounts.js';
 
 @Injectable()
 export class AdminDestinyService {
@@ -28,6 +29,7 @@ export class AdminDestinyService {
       connected,
     ] = await Promise.all([
       this.prisma.destinyQuestion.findMany({
+        where: { id: { not: FEELINGS_QUESTION_ID } },
         orderBy: [{ category: 'asc' }, { text: 'asc' }],
       }),
       this.prisma.destinySchedule.findMany({
@@ -55,6 +57,10 @@ export class AdminDestinyService {
       }),
     ]);
     return {
+      testAccounts: destinyTestAccounts().length ? await this.prisma.userProfile.findMany({
+        where: { userId: { in: destinyTestAccounts() }, user: { status: 'active', deletedAt: null } },
+        select: { userId: true, displayName: true },
+      }) : [],
       questions,
       schedule,
       settings: settings ?? {
@@ -106,13 +112,62 @@ export class AdminDestinyService {
     });
   }
 
+  startTestRound(actorId: string, userIds: string[], questionId: string) {
+    const allowed = destinyTestAccounts();
+    if (!userIds.length || userIds.some(id => !allowed.includes(id)))
+      throw new NotFoundException('Select configured Destiny test accounts.');
+    return this.destiny.transaction(async tx => {
+      const day = utcDay(new Date());
+      const active = await tx.userProfile.count({
+        where: { userId: { in: userIds }, user: { status: 'active', deletedAt: null } },
+      });
+      if (active !== userIds.length) throw new ConflictException('A selected test account is unavailable.');
+      const question = await tx.destinyQuestion.findFirst({ where: { id: questionId, enabled: true } });
+      if (!question) throw new NotFoundException('Select an enabled question.');
+      const encounters = await tx.destinyEncounter.findMany({
+        where: { answers: { some: { userId: { in: userIds } } }, OR: [
+          { createdAt: { gte: day } }, { answers: { some: { day, userId: { in: userIds } } } },
+        ] },
+        include: { answers: { select: { userId: true, day: true } } },
+      });
+      if (encounters.some(e => e.answers.some(a => !userIds.includes(a.userId) || +a.day !== +day)))
+        throw new ConflictException('Reset requires both participants from a same-day test match. Earlier answers are protected.');
+      const scoped = { userId: { in: userIds }, day };
+      if (await tx.destinyAnswer.count({ where: { ...scoped, OR: [
+        { hiddenAt: { not: null } }, { reports: { some: {} } },
+      ] } })) throw new ConflictException('A selected answer is under moderation.');
+      for (const encounter of encounters) {
+        await tx.notification.deleteMany({ where: {
+          userId: { in: userIds }, type: 'destiny_ready',
+          payload: { path: ['encounterId'], equals: encounter.id },
+        } });
+        await tx.destinyEncounter.delete({ where: { id: encounter.id } });
+      }
+      await tx.destinyAnswer.deleteMany({ where: scoped });
+      let slot = await tx.destinyDay.findFirst({ where: { day, questionId, text: question.text } });
+      if (!slot) {
+        const lowest = await tx.destinyDay.aggregate({ where: { day }, _min: { questionSlot: true } });
+        slot = await tx.destinyDay.create({ data: {
+          day, questionId, text: question.text, questionSlot: Math.min(0, lowest._min.questionSlot ?? 0) - 1,
+        } });
+      }
+      const assignment = { day, questionSlot: slot.questionSlot };
+      for (const userId of userIds) {
+        await tx.destinyTestRound.upsert({ where: { userId }, create: { userId, ...assignment }, update: assignment });
+        await this.audit(tx, actorId, 'started_test_round', userId);
+        await tx.destinyEvent.create({ data: { userId, event: 'test_reset' } });
+      }
+      return { accounts: userIds.length };
+    });
+  }
+
   saveQuestion(
     actorId: string,
     data: { text: string; category: string; enabled: boolean },
     id?: string,
   ) {
     return this.destiny.transaction(async (tx) => {
-      if (id && !(await tx.destinyQuestion.findUnique({ where: { id } })))
+      if (id && (id === FEELINGS_QUESTION_ID || !(await tx.destinyQuestion.findUnique({ where: { id } }))))
         throw new NotFoundException('Question unavailable.');
       const question = id
         ? await tx.destinyQuestion.update({ where: { id }, data })

@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "Magbahagi ng damdamin",
+  "destiny.feelingPrompt": "Ano ang nararamdaman mo ngayon?",
+  "destiny.namedMatch": "Binabati kita! Nakapareha mo si {name}.",
+  "destiny.answerSimilarity": "Pagkakatulad ng mga sagot: {score}",
   "translation.originalLanguage": "Anong wika ang ginamit sa orihinal na teksto?",
   "translation.otherLanguage": "Ibang wika",
   "tabs.universe": "Sansinukob",

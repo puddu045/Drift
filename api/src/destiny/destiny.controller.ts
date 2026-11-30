@@ -17,6 +17,7 @@ import { DestinyService } from './destiny.service.js';
 
 const date = z.iso.date().transform((value) => new Date(value));
 const submitSchema = z.object({
+  mode: z.enum(['question', 'feeling']).optional(),
   day: date,
   previousQuestionId: z.uuid().optional(),
   answer: z.string().trim().min(1).max(250),
@@ -80,6 +81,7 @@ export class DestinyController {
       body.day,
       body.answer,
       body.previousQuestionId,
+      body.mode,
     );
     this.worker.wake();
     return result;

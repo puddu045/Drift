@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "অনুভূতি জানান",
+  "destiny.feelingPrompt": "এই মুহূর্তে আপনার কেমন লাগছে?",
+  "destiny.namedMatch": "অভিনন্দন! {name}-এর সঙ্গে আপনার মিল হয়েছে।",
+  "destiny.answerSimilarity": "উত্তরের মিল: {score}",
   "translation.originalLanguage": "মূল লেখাটি কোন ভাষায়?",
   "translation.otherLanguage": "অন্য ভাষা",
   "tabs.universe": "মহাবিশ্ব",

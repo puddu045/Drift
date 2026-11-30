@@ -1,4 +1,8 @@
 {
+  "destiny.shareFeeling": "ਆਪਣੀ ਭਾਵਨਾ ਸਾਂਝੀ ਕਰੋ",
+  "destiny.feelingPrompt": "ਇਸ ਵੇਲੇ ਤੁਸੀਂ ਕਿਵੇਂ ਮਹਿਸੂਸ ਕਰ ਰਹੇ ਹੋ?",
+  "destiny.namedMatch": "ਵਧਾਈਆਂ! ਤੁਹਾਡਾ ਮੇਲ {name} ਨਾਲ ਹੋਇਆ ਹੈ।",
+  "destiny.answerSimilarity": "ਜਵਾਬਾਂ ਵਿੱਚ ਸਮਾਨਤਾ: {score}",
   "translation.originalLanguage": "ਮੂਲ ਲਿਖਤ ਕਿਸ ਭਾਸ਼ਾ ਵਿੱਚ ਹੈ?",
   "translation.otherLanguage": "ਕੋਈ ਹੋਰ ਭਾਸ਼ਾ",
   "tabs.universe": "ਬ੍ਰਹਿਮੰਡ",
